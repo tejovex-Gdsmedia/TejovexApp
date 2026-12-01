@@ -112,16 +112,48 @@ export interface RegularizationRequest {
   createdAt: string;
 }
 
+export type EmploymentType = "permanent" | "contract" | "intern";
+export type Gender = "male" | "female" | "other";
+export type MaritalStatus = "single" | "married";
+
+export interface IdentityDocs {
+  pan: string | null;
+  aadhaar: string | null;
+  uan: string | null;
+  updatedAt: string | null;
+}
+
 export interface Employee {
   id: string;
   fullName: string;
   role: "manager" | "hr" | "employee";
+  phone: string | null;
+  whatsappNumber: string | null;
+  managerId: string | null;
+  managerName: string | null;
+  department: string | null;
+  designation: string | null;
+  employmentType: EmploymentType | null;
+  dateOfJoining: string | null;
+  dateOfBirth: string | null;
+  gender: Gender | null;
+  maritalStatus: MaritalStatus | null;
+  aboutMe: string | null;
+  avatarUrl: string | null;
+  createdAt: string | null;
+  createdByName: string | null;
+  updatedByName: string | null;
+  updatedAt: string | null;
   workMode: WorkMode;
   officeId: string | null;
   officeName: string | null;
   shiftId: string | null;
   verificationMethod: VerificationMethod;
   isActive: boolean;
+  faceEnrolled: boolean;
+  faceEnrollUnlocked: boolean;
+  deviceBound: boolean;
+  deviceBindingUnlocked: boolean;
 }
 
 export interface AuditLogEntry {
@@ -242,6 +274,27 @@ export interface EmployeeRow {
   id: string;
   full_name: string;
   role: "manager" | "hr" | "employee";
+  phone: string | null;
+  whatsapp_number: string | null;
+  manager_id: string | null;
+  department: string | null;
+  designation: string | null;
+  employment_type: EmploymentType | null;
+  date_of_joining: string | null;
+  date_of_birth: string | null;
+  gender: Gender | null;
+  marital_status: MaritalStatus | null;
+  about_me: string | null;
+  avatar_url: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  created_by?: string | null;
+  updated_by?: string | null;
+  /** Not selected by fetchEmployees() — only populated by fetchProfileDetail(),
+   *  which resolves them in separate lookups rather than Postgrest embeds. */
+  manager_name?: string | null;
+  created_by_name?: string | null;
+  updated_by_name?: string | null;
   attendance_settings?: {
     work_mode: WorkMode;
     office_id: string | null;
@@ -250,6 +303,8 @@ export interface EmployeeRow {
     is_active: boolean;
     offices?: { name: string } | null;
   } | null;
+  face_enroll_access?: { unlocked: boolean; enrolled_at: string | null } | null;
+  device_binding?: { unlocked: boolean; device_id: string | null } | null;
 }
 
 export interface AuditLogRow {
@@ -375,12 +430,33 @@ export function mapEmployee(row: EmployeeRow): Employee {
     id: row.id,
     fullName: row.full_name,
     role: row.role,
+    phone: row.phone,
+    whatsappNumber: row.whatsapp_number,
+    managerId: row.manager_id,
+    managerName: row.manager_name ?? null,
+    department: row.department,
+    designation: row.designation,
+    employmentType: row.employment_type,
+    dateOfJoining: row.date_of_joining,
+    dateOfBirth: row.date_of_birth,
+    gender: row.gender,
+    maritalStatus: row.marital_status,
+    aboutMe: row.about_me,
+    avatarUrl: row.avatar_url,
+    createdAt: row.created_at,
+    createdByName: row.created_by_name ?? null,
+    updatedByName: row.updated_by_name ?? null,
+    updatedAt: row.updated_at,
     workMode: row.attendance_settings?.work_mode ?? "office",
     officeId: row.attendance_settings?.office_id ?? null,
     officeName: row.attendance_settings?.offices?.name ?? null,
     shiftId: row.attendance_settings?.shift_id ?? null,
     verificationMethod: row.attendance_settings?.verification_method ?? "biometric",
     isActive: row.attendance_settings?.is_active ?? true,
+    faceEnrolled: !!row.face_enroll_access?.enrolled_at,
+    faceEnrollUnlocked: row.face_enroll_access?.unlocked ?? false,
+    deviceBound: !!row.device_binding?.device_id,
+    deviceBindingUnlocked: row.device_binding?.unlocked ?? false,
   };
 }
 

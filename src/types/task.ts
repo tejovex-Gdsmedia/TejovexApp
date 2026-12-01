@@ -32,6 +32,13 @@ export interface Profile {
   phone?: string | null;
 }
 
+export interface Company {
+  id: string;
+  name: string;
+  slug: string;
+  ownerId: string | null;
+}
+
 export interface ChecklistItem {
   id: string;
   taskId: string;
@@ -109,6 +116,14 @@ export interface ProfileRow {
   full_name: string;
   role: Role;
   phone?: string | null;
+  company_id?: string | null;
+}
+
+export interface CompanyRow {
+  id: string;
+  name: string;
+  slug: string;
+  owner_id: string | null;
 }
 
 export interface ChecklistItemRow {
@@ -170,6 +185,10 @@ export interface TaskRow {
 
 export function mapProfile(row: ProfileRow): Profile {
   return { id: row.id, fullName: row.full_name, role: row.role, phone: row.phone ?? null };
+}
+
+export function mapCompany(row: CompanyRow): Company {
+  return { id: row.id, name: row.name, slug: row.slug, ownerId: row.owner_id };
 }
 
 export function mapChecklistItem(row: ChecklistItemRow): ChecklistItem {

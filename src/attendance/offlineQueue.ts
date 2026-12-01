@@ -15,6 +15,7 @@ export interface QueuedPunch {
   lat: number | null;
   lng: number | null;
   method: "biometric" | "face";
+  deviceId?: string | null;
   queuedAt: string;
 }
 
@@ -50,6 +51,7 @@ export async function flushPunchQueue(): Promise<number> {
         lat: entry.lat,
         lng: entry.lng,
         method: entry.method,
+        deviceId: entry.deviceId,
       });
       // Any server response (accept or a business-rule rejection like
       // already_checked_in) means the server has decided — drop it from

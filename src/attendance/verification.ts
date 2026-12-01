@@ -8,6 +8,8 @@
 
 import * as Location from "expo-location";
 import * as LocalAuthentication from "expo-local-authentication";
+import { getDeviceId } from "./deviceId";
+import { fetchDeviceBindingStatus } from "./api";
 
 function logError(context: string, err: unknown) {
   const e = err as { name?: string; message?: string; code?: string; stack?: string } | null | undefined;
@@ -169,4 +171,39 @@ export async function authenticateBiometric(promptMessage: string): Promise<Biom
     const e = err as { message?: string } | null | undefined;
     return { ok: false, reason: "unknown", message: e?.message || "Verification failed unexpectedly. Please try again." };
   }
+}
+
+export interface DeviceBindResult {
+  ok: boolean;
+  deviceId: string;
+  message?: string;
+}
+
+/** Fingerprint/Face Unlock templates are never readable by any app, so the
+ *  method is bound to one physical device per employee instead (see
+ *  record_punch() in supabase/migrations/add_device_binding.sql, which
+ *  does the actual bind/verify). The first time this device is being
+ *  registered for a user — either their very first biometric punch, or a
+ *  re-registration HR has unlocked after a phone change — this asks for a
+ *  second biometric confirmation first, as a deliberate "are you sure"
+ *  step before that device gets locked in. */
+export async function confirmDeviceBindingIfNeeded(userId: string): Promise<DeviceBindResult> {
+  const deviceId = await getDeviceId();
+
+  let status: { deviceId: string | null; unlocked: boolean };
+  try {
+    status = await fetchDeviceBindingStatus(userId);
+  } catch (err) {
+    logError("fetchDeviceBindingStatus", err);
+    // Can't tell if this is a new bind — fall through without a second
+    // prompt; record_punch() still enforces the real check server-side.
+    return { ok: true, deviceId };
+  }
+
+  const isNewBind = status.deviceId === null || (status.deviceId !== deviceId && status.unlocked);
+  if (!isNewBind) return { ok: true, deviceId };
+
+  const confirm = await authenticateBiometric("Confirm again to register this device for attendance");
+  if (!confirm.ok) return { ok: false, deviceId, message: confirm.message };
+  return { ok: true, deviceId };
 }

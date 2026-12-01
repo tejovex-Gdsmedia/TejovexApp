@@ -15,6 +15,7 @@ import {
 import { LeaveRequest, RegularizationRequest } from "../../../../src/attendance/types";
 import { useRequireAttendanceAdmin } from "../../../../src/attendance/useRequireAttendanceAdmin";
 import { sendPushToUser } from "../../../../src/utils/notifications";
+import { sendWhatsApp } from "../../../../src/utils/whatsapp";
 import { EmptyState, ErrorState } from "../../../../src/attendance/components/StateViews";
 import { RequestStatusBadge } from "../../../../src/attendance/components/StatusBadge";
 
@@ -62,6 +63,7 @@ export default function ApprovalsScreen() {
       setDialog({ title: "Could not approve", message: result.message ?? "Please try again." });
     } else if (req) {
       sendPushToUser(req.userId, "Leave request approved", `Your leave from ${req.fromDate} has been approved.`).catch(() => {});
+      sendWhatsApp(req.userId, "leave_approved", [req.fromDate]).catch(() => {});
     }
     load();
   };
@@ -73,6 +75,7 @@ export default function ApprovalsScreen() {
       setDialog({ title: "Could not reject", message: result.message ?? "Please try again." });
     } else if (req) {
       sendPushToUser(req.userId, "Leave request rejected", `Your leave from ${req.fromDate} was not approved.`).catch(() => {});
+      sendWhatsApp(req.userId, "leave_rejected", [req.fromDate]).catch(() => {});
     }
     setRejectingId(null);
     setComment("");

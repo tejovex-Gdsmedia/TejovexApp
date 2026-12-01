@@ -9,7 +9,7 @@ import { useTodayAttendance } from "../../../src/attendance/hooks";
 import { useAuth } from "../../../src/context/AuthContext";
 import { logAttendanceAttempt, recordPunch } from "../../../src/attendance/api";
 import { queuePunch } from "../../../src/attendance/offlineQueue";
-import { getCurrentLocation, authenticateBiometric, getBiometricAvailability, BiometricAvailability } from "../../../src/attendance/verification";
+import { getCurrentLocation, authenticateBiometric, confirmDeviceBindingIfNeeded, getBiometricAvailability, BiometricAvailability } from "../../../src/attendance/verification";
 
 function logError(context: string, err: unknown) {
   const e = err as { name?: string; message?: string; code?: string; stack?: string } | null | undefined;
@@ -50,6 +50,7 @@ export default function CheckInScreen() {
   }, []);
 
   const handleVerify = async () => {
+    if (!profile?.id) return;
     setErrorMessage(null);
     setSubmitting(true);
     try {
@@ -75,8 +76,16 @@ export default function CheckInScreen() {
         return;
       }
 
+      const bind = await confirmDeviceBindingIfNeeded(profile.id);
+      if (!bind.ok) {
+        await logAttemptSafely("check_in", "device_bind_failed");
+        setErrorMessage(bind.message ?? "Could not confirm this device. Please try again.");
+        setDialog({ title: "Verification failed", message: bind.message ?? "Could not confirm this device. Please try again." });
+        return;
+      }
+
       try {
-        const punchResult = await recordPunch({ type: "check_in", lat: location.lat, lng: location.lng, method: "biometric" });
+        const punchResult = await recordPunch({ type: "check_in", lat: location.lat, lng: location.lng, method: "biometric", deviceId: bind.deviceId });
         if (punchResult.ok) {
           setDialog({ title: "Checked in", message: "Your check-in has been recorded.", onOk: () => router.back() });
         } else {
@@ -87,7 +96,7 @@ export default function CheckInScreen() {
       } catch (err) {
         logError("recordPunch", err);
         try {
-          await queuePunch({ type: "check_in", lat: location.lat, lng: location.lng, method: "biometric" });
+          await queuePunch({ type: "check_in", lat: location.lat, lng: location.lng, method: "biometric", deviceId: bind.deviceId });
           setDialog({ title: "Saved offline", message: "We couldn't reach the server — your check-in will be sent once you're back online.", onOk: () => router.back() });
         } catch (queueErr) {
           logError("queuePunch", queueErr);
@@ -193,7 +202,7 @@ export default function CheckInScreen() {
 
         <Pressable
           style={styles.faceButton}
-          onPress={() => router.push("/(app)/attendance/face-verify")}
+          onPress={() => router.push("/(app)/attendance/face-verify?type=check_in")}
           disabled={submitting}
           accessibilityRole="button"
           accessibilityLabel="Verify with Face"

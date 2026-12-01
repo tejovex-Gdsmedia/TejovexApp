@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { colors } from "../../constants/colors";
 
 interface AppDialogProps {
@@ -12,6 +14,8 @@ interface AppDialogProps {
   onConfirm?: () => void;
   /** Label for the single OK button (default: "OK"). */
   okText?: string;
+  /** If set (and confirmText isn't), shows a Copy button alongside OK that copies this value. */
+  copyText?: string;
 }
 
 export default function AppDialog({
@@ -23,8 +27,20 @@ export default function AppDialog({
   confirmStyle = "default",
   onConfirm,
   okText = "OK",
+  copyText,
 }: AppDialogProps) {
   const isConfirm = Boolean(confirmText);
+  const hasCopy = Boolean(copyText) && !isConfirm;
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (visible) setCopied(false);
+  }, [visible]);
+
+  const handleCopy = async () => {
+    await Clipboard.setStringAsync(copyText ?? "");
+    setCopied(true);
+  };
 
   return (
     <Modal
@@ -52,6 +68,15 @@ export default function AppDialog({
                 onPress={() => { onConfirm?.(); onDismiss(); }}
               >
                 <Text style={styles.btnActionText}>{confirmText}</Text>
+              </Pressable>
+            </View>
+          ) : hasCopy ? (
+            <View style={styles.row}>
+              <Pressable style={[styles.btn, styles.btnCancel]} onPress={onDismiss}>
+                <Text style={styles.btnCancelText}>{okText}</Text>
+              </Pressable>
+              <Pressable style={[styles.btn, styles.btnPrimary]} onPress={handleCopy}>
+                <Text style={styles.btnActionText}>{copied ? "Copied!" : "Copy"}</Text>
               </Pressable>
             </View>
           ) : (

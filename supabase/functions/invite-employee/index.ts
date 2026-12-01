@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
 
     const { data: callerProfile, error: profileError } = await callerClient
       .from("profiles")
-      .select("role")
+      .select("role, company_id")
       .eq("id", userData.user.id)
       .single();
 
@@ -85,16 +85,26 @@ Deno.serve(async (req) => {
       return json({ error: createError?.message ?? "Could not create the user." }, 400);
     }
 
-    // handle_new_user() already inserted a default profile; set the
-    // requested name/role (role changes otherwise require direct SQL).
+    // handle_new_user() already inserted a default profile (company_id
+    // null — it has no way to know the caller's company); set the
+    // requested name/role plus the caller's own company_id, since this
+    // function is the one place that does know it.
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ full_name: fullName, role })
+      .update({ full_name: fullName, role, company_id: callerProfile.company_id })
       .eq("id", created.user.id);
 
     if (updateError) {
       return json({ error: updateError.message }, 500);
     }
+
+    // attendance_settings was provisioned (company_id left null) by the
+    // same profiles-insert trigger, before the update above set it. Stamp
+    // it now, or admin attendance screens will never find this row.
+    await admin
+      .from("attendance_settings")
+      .update({ company_id: callerProfile.company_id })
+      .eq("user_id", created.user.id);
 
     return json({ ok: true, userId: created.user.id, tempPassword });
   } catch (error) {

@@ -1,4 +1,5 @@
-import { readAsStringAsync, EncodingType } from "expo-file-system";
+import { Platform } from "react-native";
+import { readAsStringAsync, EncodingType } from "expo-file-system/legacy";
 import { supabase } from "../lib/supabase";
 import { PickedFile } from "../types/task";
 
@@ -9,6 +10,24 @@ function decodeBase64(base64: string): Uint8Array {
   return bytes;
 }
 
+// On native, `file.uri` is a real file:// path, which expo-file-system
+// reads fine. On web it's a blob: URL from URL.createObjectURL() (see
+// AttachmentPicker's webFilePick / this file's webPickImage) —
+// expo-file-system's readAsStringAsync is built for native file paths and
+// doesn't support that scheme; it silently fails rather than throwing a
+// clear error, which is what made this bug hard to spot. The browser's own
+// fetch() reads a blob: URL from its own document correctly, so use that
+// instead on web and hand Supabase Storage the resulting Blob directly
+// (its JS client accepts Blob/ArrayBuffer/Uint8Array on web).
+async function readFileBody(uri: string): Promise<Blob | Uint8Array> {
+  if (Platform.OS === "web") {
+    const response = await fetch(uri);
+    return response.blob();
+  }
+  const base64 = await readAsStringAsync(uri, { encoding: EncodingType.Base64 });
+  return decodeBase64(base64);
+}
+
 export async function uploadTaskFile(
   file: PickedFile,
   taskId: string
@@ -17,13 +36,11 @@ export async function uploadTaskFile(
   const path = `${taskId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
   try {
-    const base64 = await readAsStringAsync(file.uri, {
-      encoding: EncodingType.Base64,
-    });
+    const body = await readFileBody(file.uri);
 
     const { error } = await supabase.storage
       .from("task-attachments")
-      .upload(path, decodeBase64(base64), {
+      .upload(path, body, {
         contentType: file.mimeType || "application/octet-stream",
         upsert: false,
       });
@@ -37,6 +54,35 @@ export async function uploadTaskFile(
     return data.publicUrl;
   } catch (err) {
     console.warn("Upload failed:", err);
+    return null;
+  }
+}
+
+export async function uploadAvatar(file: PickedFile, userId: string): Promise<string | null> {
+  const ext = file.name.includes(".") ? file.name.split(".").pop()! : "jpg";
+  // Fixed path (not timestamped, unlike uploadTaskFile) so re-uploading
+  // replaces the previous picture instead of accumulating old ones — the
+  // "avatar upload own folder" storage policy only allows this user's own
+  // id as the path prefix anyway.
+  const path = `${userId}/avatar.${ext}`;
+
+  try {
+    const body = await readFileBody(file.uri);
+    const { error } = await supabase.storage
+      .from("avatars")
+      .upload(path, body, {
+        contentType: file.mimeType || "image/jpeg",
+        upsert: true,
+      });
+    if (error) {
+      console.warn("Avatar upload error:", error.message);
+      return null;
+    }
+    const { data } = supabase.storage.from("avatars").getPublicUrl(path);
+    // Bust any cached copy of the previous picture at this same URL.
+    return `${data.publicUrl}?t=${Date.now()}`;
+  } catch (err) {
+    console.warn("Avatar upload failed:", err);
     return null;
   }
 }
@@ -63,13 +109,15 @@ export async function insertAttachmentRecords(
   uploads: UploadResult[],
   taskId: string,
   commentId: string | null,
-  uploaderId: string
+  uploaderId: string,
+  companyId: string
 ): Promise<void> {
   if (uploads.length === 0) return;
   const rows = uploads.map(({ url, file }) => ({
     task_id: taskId,
     comment_id: commentId,
     uploader_id: uploaderId,
+    company_id: companyId,
     file_url: url,
     file_name: file.name,
     file_type: file.mimeType || null,

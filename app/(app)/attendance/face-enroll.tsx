@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -15,8 +15,10 @@ import Screen from "../../../src/components/layout/Screen";
 import AppDialog from "../../../src/components/ui/AppDialog";
 import { useAuth } from "../../../src/context/AuthContext";
 import { enrollFace } from "../../../src/attendance/faceApi";
+import { fetchFaceEnrollAccess } from "../../../src/attendance/api";
 
 type Step = "camera" | "preview" | "uploading";
+type Access = { enrolledAt: string | null; unlocked: boolean };
 
 export default function FaceEnrollScreen() {
   const router = useRouter();
@@ -27,6 +29,20 @@ export default function FaceEnrollScreen() {
   const [step, setStep] = useState<Step>("camera");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ title: string; message: string; onOk?: () => void } | null>(null);
+
+  const [access, setAccess] = useState<Access | null>(null);
+  const [checkingAccess, setCheckingAccess] = useState(true);
+
+  useEffect(() => {
+    if (!profile?.id) return;
+    fetchFaceEnrollAccess(profile.id)
+      .then(setAccess)
+      .catch(() => setAccess({ enrolledAt: null, unlocked: false }))
+      .finally(() => setCheckingAccess(false));
+  }, [profile?.id]);
+
+  const alreadyEnrolled = !!access?.enrolledAt;
+  const locked = alreadyEnrolled && !access?.unlocked;
 
   const handleCapture = async () => {
     const photo = await cameraRef.current?.takePictureAsync({ quality: 0.8 });
@@ -56,7 +72,32 @@ export default function FaceEnrollScreen() {
     }
   };
 
-  if (!permission) return null;
+  if (checkingAccess || !permission) {
+    return (
+      <Screen>
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.primary} />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (locked) {
+    return (
+      <Screen>
+        <View style={styles.center}>
+          <Ionicons name="lock-closed-outline" size={48} color={colors.muted} />
+          <Text style={styles.permText}>
+            You&apos;ve already enrolled your face. If recognition isn&apos;t working, ask HR to unlock
+            re-enrollment for your account.
+          </Text>
+          <Pressable style={styles.permBtn} onPress={() => router.back()}>
+            <Text style={styles.permBtnText}>Go Back</Text>
+          </Pressable>
+        </View>
+      </Screen>
+    );
+  }
 
   if (!permission.granted) {
     return (

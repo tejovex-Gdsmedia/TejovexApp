@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { Pressable, View, Text, StyleSheet } from "react-native";
+import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { useAuth } from "../../../src/context/AuthContext";
 import { colors } from "../../../src/constants/colors";
@@ -9,6 +11,8 @@ import AppDialog from "../../../src/components/ui/AppDialog";
 
 export default function MoreScreen() {
   const { profile, signOut } = useAuth();
+  const router = useRouter();
+  const isAttendanceAdmin = profile?.role === "manager" || profile?.role === "hr";
   const [dialog, setDialog] = useState<{
     title: string; message: string;
     confirmText?: string; confirmStyle?: "default" | "destructive";
@@ -43,6 +47,32 @@ export default function MoreScreen() {
         </View>
 
         <View style={styles.spacer} />
+
+        {isAttendanceAdmin && (
+          <Pressable
+            style={styles.linkRow}
+            onPress={() => router.push("/(app)/settings/invite")}
+            accessibilityRole="button"
+            accessibilityLabel="Invite Employees"
+          >
+            <Ionicons name="person-add" size={20} color={colors.primary} />
+            <Text style={styles.linkRowText}>Invite Employees</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        )}
+
+        {isAttendanceAdmin && (
+          <Pressable
+            style={styles.linkRow}
+            onPress={() => router.push("/(app)/settings/whatsapp")}
+            accessibilityRole="button"
+            accessibilityLabel="WhatsApp Notifications"
+          >
+            <Ionicons name="logo-whatsapp" size={20} color={colors.primary} />
+            <Text style={styles.linkRowText}>WhatsApp Notifications</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        )}
 
         <PremiumButton
           label="Sign out"
@@ -92,6 +122,17 @@ const styles = StyleSheet.create({
   },
   roleBadgeText: { color: colors.white, fontWeight: "700", fontSize: 13 },
   spacer: { flex: 1 },
+  linkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 16,
+  },
+  linkRowText: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.text },
   version: {
     textAlign: "center",
     color: colors.muted,

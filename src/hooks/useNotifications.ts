@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
+import { fetchUpcomingCalendarDays } from "../attendance/api";
 import { useTaskStore } from "../store/taskStore";
 import { useNotificationStore } from "../store/notificationStore";
 
@@ -43,31 +44,26 @@ export function useNotifications() {
 
     // Date.now() calls are fine inside effects (not render phase).
     const fetchHolidays = async () => {
+      // Was a direct query here with column names that never matched the
+      // real schema (label/type vs. the actual name/kind — see
+      // attendance/types.ts) and no company scoping; reusing the
+      // already-correct, already company-scoped helper instead of
+      // duplicating the fix.
       const today = new Date(Date.now()).toISOString().split("T")[0];
-      const twoWeeksLater = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split("T")[0];
-      const { data } = await supabase
-        .from("calendar_days")
-        .select("id, date, label")
-        .eq("type", "holiday")
-        .gte("date", today)
-        .lte("date", twoWeeksLater)
-        .order("date");
+      const days = await fetchUpcomingCalendarDays(today, 20);
+      const twoWeeksLater = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
 
-      if (data) {
-        setHolidays(
-          (
-            data as { id: string; date: string; label: string | null }[]
-          ).map((h) => ({
+      setHolidays(
+        days
+          .filter((d) => d.kind === "holiday" && new Date(d.date) <= twoWeeksLater)
+          .map((h) => ({
             id: `holiday-${h.id}`,
             type: "holiday" as const,
             title: "Upcoming Holiday",
-            body: h.label ?? h.date,
+            body: h.name || h.date,
             timestamp: new Date(h.date),
           }))
-        );
-      }
+      );
     };
 
     const fetchLeaveUpdates = async () => {

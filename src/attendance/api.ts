@@ -9,7 +9,12 @@ import {
   AttendanceSettingsRow,
   AuditLogRow,
   CalendarDayRow,
+  Employee,
   EmployeeRow,
+  EmploymentType,
+  Gender,
+  IdentityDocs,
+  MaritalStatus,
   LeaveBalanceRow,
   LeaveRequestRow,
   LeaveTypeRow,
@@ -26,12 +31,22 @@ import {
   mapRegularizationRequest,
   mapShift,
   OfficeRow,
+  Punch,
   PunchRow,
   PunchType,
   RegularizationRequestRow,
   ShiftRow,
   WorkMode,
 } from "./types";
+
+// Set once by app/_layout.tsx from AuthContext's company (mirrors
+// taskStore.ts's companyId) — lets every function below scope its own
+// queries without every one of the 15+ attendance screens that call this
+// module having to thread a companyId through.
+let currentCompanyId: string | null = null;
+export function setAttendanceCompanyId(companyId: string | null) {
+  currentCompanyId = companyId;
+}
 
 export interface RpcResult {
   ok: boolean;
@@ -81,8 +96,8 @@ export async function fetchMySettings(userId: string) {
   // surfacing a raw Postgres error.
   try {
     const [officeResult, shiftResult] = await Promise.all([
-      supabase.from("offices").select("id").order("name").limit(1).maybeSingle(),
-      supabase.from("shifts").select("id").eq("name", "General").maybeSingle(),
+      supabase.from("offices").select("id").eq("company_id", currentCompanyId).order("name").limit(1).maybeSingle(),
+      supabase.from("shifts").select("id").eq("company_id", currentCompanyId).eq("name", "General").maybeSingle(),
     ]);
 
     await supabase.from("attendance_settings").upsert(
@@ -134,7 +149,12 @@ export async function fetchShiftById(shiftId: string) {
 }
 
 export async function fetchTodayCalendarDay(date: string = istDate()) {
-  const { data, error } = await supabase.from("calendar_days").select("id, date, kind, name").eq("date", date).maybeSingle();
+  const { data, error } = await supabase
+    .from("calendar_days")
+    .select("id, date, kind, name")
+    .eq("date", date)
+    .eq("company_id", currentCompanyId)
+    .maybeSingle();
   if (error) throw error;
   return data ? mapCalendarDay(data as CalendarDayRow) : null;
 }
@@ -172,6 +192,7 @@ export async function fetchPunchesInRange(from: string, to: string, userId?: str
     .select(
       "id, user_id, punch_date, work_mode, check_in_at, check_in_method, check_out_at, check_out_method"
     )
+    .eq("company_id", currentCompanyId)
     .gte("punch_date", from)
     .lte("punch_date", to)
     .order("punch_date", { ascending: true });
@@ -185,6 +206,7 @@ export async function fetchApprovedLeaveInRange(from: string, to: string) {
   const { data, error } = await supabase
     .from("leave_requests")
     .select("user_id, from_date, to_date")
+    .eq("company_id", currentCompanyId)
     .eq("status", "approved")
     .lte("from_date", to)
     .gte("to_date", from);
@@ -196,6 +218,7 @@ export async function fetchCalendarDaysInRange(from: string, to: string) {
   const { data, error } = await supabase
     .from("calendar_days")
     .select("id, date, kind, name")
+    .eq("company_id", currentCompanyId)
     .gte("date", from)
     .lte("date", to);
   if (error) throw error;
@@ -206,6 +229,7 @@ export async function fetchUpcomingCalendarDays(from: string, limit = 20) {
   const { data, error } = await supabase
     .from("calendar_days")
     .select("id, date, kind, name")
+    .eq("company_id", currentCompanyId)
     .gte("date", from)
     .order("date", { ascending: true })
     .limit(limit);
@@ -218,12 +242,14 @@ export async function recordPunch(params: {
   lat?: number | null;
   lng?: number | null;
   method: "biometric" | "face";
+  deviceId?: string | null;
 }): Promise<RpcResult> {
   return rpc("record_punch", {
     p_punch_type: params.type,
     p_lat: params.lat ?? null,
     p_lng: params.lng ?? null,
     p_method: params.method,
+    p_device_id: params.deviceId ?? null,
   });
 }
 
@@ -247,7 +273,11 @@ export async function submitConsent(userId: string) {
 // --- Leave ---
 
 export async function fetchLeaveTypes() {
-  const { data, error } = await supabase.from("leave_types").select("id, name, annual_days, is_paid").order("name");
+  const { data, error } = await supabase
+    .from("leave_types")
+    .select("id, name, annual_days, is_paid")
+    .eq("company_id", currentCompanyId)
+    .order("name");
   if (error) throw error;
   return (data as LeaveTypeRow[]).map(mapLeaveType);
 }
@@ -311,6 +341,7 @@ export async function fetchPendingLeaveApprovals(stage: "manager" | "hr") {
     .select(
       "id, user_id, leave_type_id, from_date, to_date, half_day, reason, status, manager_comment, hr_comment, created_at, profiles!user_id(full_name), leave_types(name)"
     )
+    .eq("company_id", currentCompanyId)
     .eq("status", status)
     .order("created_at", { ascending: true });
   if (error) throw error;
@@ -327,6 +358,7 @@ export async function upsertLeaveType(params: { id?: string; name: string; annua
     name: params.name,
     annual_days: params.annualDays,
     is_paid: params.isPaid,
+    company_id: currentCompanyId,
   });
   if (error) throw error;
 }
@@ -378,6 +410,7 @@ export async function fetchPendingRegularizationApprovals(stage: "manager" | "hr
     .select(
       "id, user_id, punch_date, type, requested_time, reason, status, manager_comment, hr_comment, created_at, profiles!user_id(full_name)"
     )
+    .eq("company_id", currentCompanyId)
     .eq("status", status)
     .order("created_at", { ascending: true });
   if (error) throw error;
@@ -387,7 +420,11 @@ export async function fetchPendingRegularizationApprovals(stage: "manager" | "hr
 // --- Admin: offices, shifts, calendar ---
 
 export async function fetchOffices() {
-  const { data, error } = await supabase.from("offices").select("id, name, latitude, longitude, radius_meters").order("name");
+  const { data, error } = await supabase
+    .from("offices")
+    .select("id, name, latitude, longitude, radius_meters")
+    .eq("company_id", currentCompanyId)
+    .order("name");
   if (error) throw error;
   return (data as OfficeRow[]).map(mapOffice);
 }
@@ -399,6 +436,7 @@ export async function upsertOffice(params: { id?: string; name: string; latitude
     latitude: params.latitude,
     longitude: params.longitude,
     radius_meters: params.radiusMeters,
+    company_id: currentCompanyId,
   });
   if (error) throw error;
 }
@@ -412,6 +450,7 @@ export async function fetchShifts() {
   const { data, error } = await supabase
     .from("shifts")
     .select("id, name, start_time, end_time, grace_minutes, half_day_hours")
+    .eq("company_id", currentCompanyId)
     .order("name");
   if (error) throw error;
   return (data as ShiftRow[]).map(mapShift);
@@ -432,6 +471,7 @@ export async function upsertShift(params: {
     end_time: params.endTime,
     grace_minutes: params.graceMinutes,
     half_day_hours: params.halfDayHours,
+    company_id: currentCompanyId,
   });
   if (error) throw error;
 }
@@ -444,7 +484,10 @@ export async function deleteShift(id: string) {
 export async function upsertCalendarDay(params: { date: string; kind: "weekend" | "holiday"; name: string }) {
   const { error } = await supabase
     .from("calendar_days")
-    .upsert({ date: params.date, kind: params.kind, name: params.name }, { onConflict: "date" });
+    .upsert(
+      { date: params.date, kind: params.kind, name: params.name, company_id: currentCompanyId },
+      { onConflict: "company_id,date" }
+    );
   if (error) throw error;
 }
 
@@ -457,6 +500,7 @@ export async function fetchApprovedLeaveUserIdsForDate(date: string): Promise<Se
   const { data, error } = await supabase
     .from("leave_requests")
     .select("user_id")
+    .eq("company_id", currentCompanyId)
     .eq("status", "approved")
     .lte("from_date", date)
     .gte("to_date", date);
@@ -466,15 +510,204 @@ export async function fetchApprovedLeaveUserIdsForDate(date: string): Promise<Se
 
 // --- Admin: employees ---
 
+const EMPLOYEE_SELECT =
+  "id, full_name, role, phone, whatsapp_number, manager_id, department, designation, employment_type, date_of_joining, date_of_birth, gender, marital_status, about_me, avatar_url, created_at, updated_at, created_by, updated_by, attendance_settings(work_mode, office_id, shift_id, verification_method, is_active, offices(name)), face_enroll_access(unlocked, enrolled_at), device_binding(unlocked, device_id)";
+
 export async function fetchEmployees() {
   const { data, error } = await supabase
     .from("profiles")
-    .select(
-      "id, full_name, role, attendance_settings(work_mode, office_id, shift_id, verification_method, is_active, offices(name))"
-    )
+    .select(EMPLOYEE_SELECT)
+    .eq("company_id", currentCompanyId)
     .order("full_name");
   if (error) throw error;
   return (data as unknown as EmployeeRow[]).map(mapEmployee);
+}
+
+// --- Employee profile detail page (self, or opened by a manager/HR) ---
+
+export async function fetchProfileDetail(userId: string): Promise<Employee | null> {
+  const { data, error } = await supabase.from("profiles").select(EMPLOYEE_SELECT).eq("id", userId).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+
+  const row = data as unknown as EmployeeRow;
+  const [managerName, createdByName, updatedByName] = await Promise.all([
+    resolveProfileName(row.manager_id),
+    resolveProfileName(row.created_by),
+    resolveProfileName(row.updated_by),
+  ]);
+  row.manager_name = managerName;
+  row.created_by_name = createdByName;
+  row.updated_by_name = updatedByName;
+  return mapEmployee(row);
+}
+
+async function resolveProfileName(userId: string | null | undefined): Promise<string | null> {
+  if (!userId) return null;
+  const { data } = await supabase.from("profiles").select("full_name").eq("id", userId).maybeSingle();
+  return (data as { full_name: string } | null)?.full_name ?? null;
+}
+
+// Personal details (date of birth, gender, marital status, about me, avatar):
+// self-editable, unlike work info/identity docs — see
+// add_profile_personal_fields.sql.
+export async function updatePersonalDetails(
+  userId: string,
+  patch: Partial<{
+    dateOfBirth: string | null;
+    gender: Gender | null;
+    maritalStatus: MaritalStatus | null;
+    aboutMe: string | null;
+    avatarUrl: string | null;
+  }>
+) {
+  const payload: Record<string, unknown> = {};
+  if ("dateOfBirth" in patch) payload.date_of_birth = patch.dateOfBirth;
+  if ("gender" in patch) payload.gender = patch.gender;
+  if ("maritalStatus" in patch) payload.marital_status = patch.maritalStatus;
+  if ("aboutMe" in patch) payload.about_me = patch.aboutMe;
+  if ("avatarUrl" in patch) payload.avatar_url = patch.avatarUrl;
+  const { error } = await supabase.from("profiles").update(payload).eq("id", userId);
+  if (error) throw new Error(error.message);
+}
+
+export async function updateEmployeeWorkInfo(
+  employeeId: string,
+  patch: Partial<{ department: string | null; designation: string | null; employmentType: EmploymentType | null; dateOfJoining: string | null }>
+) {
+  const payload: Record<string, unknown> = {};
+  if ("department" in patch) payload.department = patch.department;
+  if ("designation" in patch) payload.designation = patch.designation;
+  if ("employmentType" in patch) payload.employment_type = patch.employmentType;
+  if ("dateOfJoining" in patch) payload.date_of_joining = patch.dateOfJoining;
+  const { error } = await supabase.from("profiles").update(payload).eq("id", employeeId);
+  if (error) throw new Error(error.message);
+}
+
+// Identity docs (PAN/Aadhaar/UAN): RLS (see add_employee_profile_details.sql)
+// returns no row at all for a plain manager viewing someone else's — this
+// never throws for that case, it just comes back null, so callers gate the
+// whole section on isSelf || isHr themselves rather than relying on this.
+export async function fetchIdentityDocs(userId: string): Promise<IdentityDocs | null> {
+  const { data, error } = await supabase
+    .from("employee_identity_docs")
+    .select("pan, aadhaar, uan, updated_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const row = data as { pan: string | null; aadhaar: string | null; uan: string | null; updated_at: string };
+  return { pan: row.pan, aadhaar: row.aadhaar, uan: row.uan, updatedAt: row.updated_at };
+}
+
+export async function upsertIdentityDocs(
+  userId: string,
+  patch: { pan?: string | null; aadhaar?: string | null; uan?: string | null }
+) {
+  const { error } = await supabase
+    .from("employee_identity_docs")
+    .upsert({ user_id: userId, company_id: currentCompanyId, ...patch }, { onConflict: "user_id" });
+  if (error) throw new Error(error.message);
+}
+
+// HR/manager-only (enforced server-side by enforce_profile_contact_update(),
+// see add_manager_hierarchy.sql): assigns which manager an employee reports
+// to, for the home screen's "Reportees" list.
+export async function updateEmployeeManager(employeeId: string, managerId: string | null) {
+  const { error } = await supabase.from("profiles").update({ manager_id: managerId }).eq("id", employeeId);
+  if (error) throw new Error(error.message);
+}
+
+// --- Home screen: reportees ---
+// Employees whose manager_id points at this manager. Falls back to every
+// other active employee in the company when nobody has manager_id set yet
+// (e.g. right after add_manager_hierarchy.sql runs, before HR assigns
+// anyone), so the Reportees card isn't just empty on day one.
+export async function fetchReportees(managerId: string): Promise<{ id: string; fullName: string }[]> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, manager_id")
+    .eq("company_id", currentCompanyId)
+    .neq("id", managerId)
+    .order("full_name");
+  if (error) throw error;
+  const rows = data as { id: string; full_name: string; manager_id: string | null }[];
+  const direct = rows.filter((r) => r.manager_id === managerId);
+  const pool = direct.length > 0 ? direct : rows.filter((r) => r.manager_id === null);
+  return pool.map((r) => ({ id: r.id, fullName: r.full_name }));
+}
+
+export async function fetchTodayPunchesFor(userIds: string[], date: string = istDate()): Promise<Map<string, Punch>> {
+  if (userIds.length === 0) return new Map();
+  const { data, error } = await supabase
+    .from("attendance_punches")
+    .select("id, user_id, punch_date, work_mode, check_in_at, check_in_method, check_out_at, check_out_method")
+    .eq("company_id", currentCompanyId)
+    .eq("punch_date", date)
+    .in("user_id", userIds);
+  if (error) throw error;
+  const map = new Map<string, Punch>();
+  for (const row of data as PunchRow[]) map.set(row.user_id, mapPunch(row));
+  return map;
+}
+
+// --- Fingerprint device binding ---
+// Biometric templates are never readable by any app, so fingerprint/Face
+// Unlock check-in is instead bound to one physical device per employee —
+// see record_punch() in supabase/migrations/add_device_binding.sql, which
+// does the actual bind/verify. These two are only for the HR admin toggle.
+
+export async function fetchDeviceBindingStatus(userId: string): Promise<{ deviceId: string | null; unlocked: boolean }> {
+  const { data, error } = await supabase
+    .from("device_binding")
+    .select("device_id, unlocked")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return { deviceId: data?.device_id ?? null, unlocked: data?.unlocked ?? false };
+}
+
+export async function setDeviceBindingUnlocked(userId: string, unlocked: boolean) {
+  const { error } = await supabase
+    .from("device_binding")
+    .upsert({ user_id: userId, unlocked }, { onConflict: "user_id" });
+  if (error) throw new Error(error.message);
+}
+
+// --- Face enrollment lock ---
+// An employee enrolls their face once; re-enrolling needs HR to unlock it
+// here first (face_enroll_lock trigger re-locks it automatically on the
+// next successful enroll — see supabase/migrations/add_face_enroll_lock.sql).
+
+export async function fetchFaceEnrollAccess(userId: string): Promise<{ enrolledAt: string | null; unlocked: boolean }> {
+  const { data, error } = await supabase
+    .from("face_enroll_access")
+    .select("enrolled_at, unlocked")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return { enrolledAt: data?.enrolled_at ?? null, unlocked: data?.unlocked ?? false };
+}
+
+export async function setFaceEnrollUnlocked(userId: string, unlocked: boolean) {
+  const { error } = await supabase
+    .from("face_enroll_access")
+    .upsert({ user_id: userId, unlocked }, { onConflict: "user_id" });
+  if (error) throw new Error(error.message);
+}
+
+// HR/manager-only: see supabase/migrations/lock_profile_contact_fields.sql —
+// an employee can no longer change their own phone/whatsapp_number, only
+// view them; this is the one path that can.
+export async function updateEmployeeContact(
+  userId: string,
+  patch: Partial<{ phone: string; whatsappNumber: string }>
+) {
+  const payload: Record<string, unknown> = {};
+  if (patch.phone !== undefined) payload.phone = patch.phone;
+  if (patch.whatsappNumber !== undefined) payload.whatsapp_number = patch.whatsappNumber;
+  const { error } = await supabase.from("profiles").update(payload).eq("id", userId);
+  if (error) throw new Error(error.message);
 }
 
 export async function updateEmployeeSettings(
@@ -500,6 +733,7 @@ export async function fetchTodayPunches(date: string) {
     .select(
       "id, user_id, punch_date, work_mode, check_in_at, check_in_method, check_out_at, check_out_method"
     )
+    .eq("company_id", currentCompanyId)
     .eq("punch_date", date);
   if (error) throw error;
   return (data as PunchRow[]).map(mapPunch);

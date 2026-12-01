@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Animated, Text, Pressable, ScrollView, StyleSheet } from "react-native";
-import { Link, useRouter } from "expo-router";
+import { Animated, Text, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Link, useRouter, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../../src/context/AuthContext";
 import { colors } from "../../src/constants/colors";
 import Screen from "../../src/components/layout/Screen";
+import AuthSplitLayout from "../../src/components/layout/AuthSplitLayout";
 import TejovexLogo from "../../src/components/brand/TejovexLogo";
 import AIHeroRobot from "../../src/components/brand/AIHeroRobot";
 import PremiumInput from "../../src/components/ui/PremiumInput";
@@ -12,17 +13,28 @@ import AppDialog from "../../src/components/ui/AppDialog";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+type SignupMode = "create" | "join";
+
 export default function SignUpScreen() {
   const { signUp } = useAuth();
   const router = useRouter();
+  const params = useLocalSearchParams<{ token?: string; email?: string }>();
   const [fade] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }).start();
   }, [fade]);
 
+  // Arriving from an invite link (?token=...) jumps straight to Join mode
+  // with the token already filled in, instead of making the person notice
+  // and switch the toggle themselves.
+  const [mode, setMode] = useState<SignupMode>(params.token ? "join" : "create");
+  const [companyName, setCompanyName] = useState("");
+  const [inviteToken, setInviteToken] = useState(params.token ?? "");
   const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(params.email ?? "");
+  const [phone, setPhone] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -30,6 +42,14 @@ export default function SignUpScreen() {
   const dismissDialog = () => { const cb = dialog?.onOk; setDialog(null); cb?.(); };
 
   const handleSignUp = async () => {
+    if (mode === "create" && !companyName.trim()) {
+      setDialog({ title: "Missing company name", message: "Please enter your company's name." });
+      return;
+    }
+    if (mode === "join" && !inviteToken.trim()) {
+      setDialog({ title: "Missing invite link", message: "Please enter the invite token from your link." });
+      return;
+    }
     if (!fullName.trim()) {
       setDialog({ title: "Missing name", message: "Please enter your full name." });
       return;
@@ -52,7 +72,11 @@ export default function SignUpScreen() {
       const { needsEmailConfirmation } = await signUp(
         fullName.trim(),
         email.trim(),
-        password
+        password,
+        phone.trim(),
+        whatsappNumber.trim(),
+        mode === "create" ? companyName.trim() : undefined,
+        mode === "join" ? inviteToken.trim() : undefined
       );
 
       if (needsEmailConfirmation) {
@@ -71,7 +95,9 @@ export default function SignUpScreen() {
 
   return (
     <Screen edges={["top", "bottom"]}>
+      <AuthSplitLayout>
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
@@ -81,7 +107,49 @@ export default function SignUpScreen() {
         </Animated.View>
 
         <Text style={styles.title}>Create account</Text>
-        <Text style={styles.subtitle}>New accounts start as employees</Text>
+        <Text style={styles.subtitle}>
+          {mode === "create" ? "You'll be the manager of your new company" : "Join your team with an invite link"}
+        </Text>
+
+        <View style={styles.toggle}>
+          <Pressable
+            style={[styles.toggleOption, mode === "create" && styles.toggleOptionActive]}
+            onPress={() => setMode("create")}
+            accessibilityRole="button"
+            accessibilityState={{ selected: mode === "create" }}
+          >
+            <Text style={[styles.toggleLabel, mode === "create" && styles.toggleLabelActive]}>
+              Create a company
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.toggleOption, mode === "join" && styles.toggleOptionActive]}
+            onPress={() => setMode("join")}
+            accessibilityRole="button"
+            accessibilityState={{ selected: mode === "join" }}
+          >
+            <Text style={[styles.toggleLabel, mode === "join" && styles.toggleLabelActive]}>
+              Join with invite link
+            </Text>
+          </Pressable>
+        </View>
+
+        {mode === "create" ? (
+          <>
+            <Text style={styles.label}>Company name</Text>
+            <PremiumInput value={companyName} onChangeText={setCompanyName} placeholder="Acme Inc." />
+          </>
+        ) : (
+          <>
+            <Text style={styles.label}>Invite token</Text>
+            <PremiumInput
+              value={inviteToken}
+              onChangeText={setInviteToken}
+              placeholder="Paste the token from your invite link"
+              autoCapitalize="none"
+            />
+          </>
+        )}
 
         <Text style={styles.label}>Full name</Text>
         <PremiumInput value={fullName} onChangeText={setFullName} placeholder="Jane Doe" />
@@ -94,6 +162,25 @@ export default function SignUpScreen() {
           autoCapitalize="none"
           keyboardType="email-address"
         />
+
+        <Text style={styles.label}>Phone number</Text>
+        <PremiumInput
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="9876543210"
+          keyboardType="phone-pad"
+        />
+
+        <Text style={styles.label}>WhatsApp number</Text>
+        <PremiumInput
+          value={whatsappNumber}
+          onChangeText={setWhatsappNumber}
+          placeholder="9876543210 (if different from phone)"
+          keyboardType="phone-pad"
+        />
+        <Text style={styles.hint}>
+          Only HR or your manager can change these later — enter them carefully.
+        </Text>
 
         <Text style={styles.label}>Password</Text>
         <PremiumInput
@@ -125,6 +212,7 @@ export default function SignUpScreen() {
           </Pressable>
         </Link>
       </ScrollView>
+      </AuthSplitLayout>
 
       <AppDialog
         visible={!!dialog}
@@ -137,6 +225,7 @@ export default function SignUpScreen() {
 }
 
 const styles = StyleSheet.create({
+  scroll: { flex: 1 },
   content: { padding: 24, paddingTop: 8, paddingBottom: 40 },
   logo: { marginBottom: 4 },
   title: {
@@ -152,12 +241,35 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 10,
   },
+  toggle: {
+    flexDirection: "row",
+    backgroundColor: colors.backgroundAlt,
+    borderRadius: 14,
+    padding: 4,
+    marginTop: 8,
+  },
+  toggleOption: {
+    flex: 1,
+    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: "center",
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  toggleOptionActive: { backgroundColor: colors.primary },
+  toggleLabel: { fontSize: 13, fontWeight: "600", color: colors.muted },
+  toggleLabelActive: { color: colors.white },
   label: {
     fontSize: 14,
     fontWeight: "600",
     color: colors.text,
     marginTop: 14,
     marginBottom: 6,
+  },
+  hint: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 6,
   },
   linkBtn: { marginTop: 22, alignItems: "center", minHeight: 44, justifyContent: "center" },
   linkText: {

@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../src/constants/colors";
@@ -37,6 +37,9 @@ async function logAttemptSafely(type: "check_in" | "check_out", reason: string) 
 
 export default function FaceVerifyScreen() {
   const router = useRouter();
+  const { type: typeParam } = useLocalSearchParams<{ type?: string }>();
+  const punchType: "check_in" | "check_out" = typeParam === "check_out" ? "check_out" : "check_in";
+  const isCheckOut = punchType === "check_out";
   const { profile } = useAuth();
   const attendance = useTodayAttendance(profile?.id);
   const [permission, requestPermission] = useCameraPermissions();
@@ -64,8 +67,8 @@ export default function FaceVerifyScreen() {
       if (attendance.settings?.workMode === "office") {
         const loc = await getCurrentLocation();
         if (!loc.ok) {
-          await logAttemptSafely("check_in", loc.reason ?? "location_unavailable");
-          const message = loc.message ?? "Enable location access to check in from the office.";
+          await logAttemptSafely(punchType, loc.reason ?? "location_unavailable");
+          const message = loc.message ?? `Enable location access to ${isCheckOut ? "check out from" : "check in from"} the office.`;
           setDialog({ title: "Location needed", message });
           setStep("preview");
           return;
@@ -88,7 +91,7 @@ export default function FaceVerifyScreen() {
       }
 
       if (!verifyResult.matched) {
-        await logAttemptSafely("check_in", "face_mismatch");
+        await logAttemptSafely(punchType, "face_mismatch");
         setDialog({
           title: "Face not matched",
           message: `Your face did not match. Similarity: ${(verifyResult.similarity * 100).toFixed(0)}%. Please retake the photo in good lighting.`,
@@ -98,26 +101,30 @@ export default function FaceVerifyScreen() {
       }
 
       try {
-        const punchResult = await recordPunch({ type: "check_in", lat: location.lat, lng: location.lng, method: "face" });
+        const punchResult = await recordPunch({ type: punchType, lat: location.lat, lng: location.lng, method: "face" });
         if (punchResult.ok) {
-          setDialog({ title: "Checked in", message: "Your check-in has been recorded.", onOk: () => router.back() });
+          setDialog({
+            title: isCheckOut ? "Checked out" : "Checked in",
+            message: `Your ${isCheckOut ? "check-out" : "check-in"} has been recorded.`,
+            onOk: () => router.back(),
+          });
         } else {
           const message = punchResult.message ?? "Please try again.";
-          setDialog({ title: "Check-in not accepted", message });
+          setDialog({ title: isCheckOut ? "Check-out not accepted" : "Check-in not accepted", message });
           setStep("preview");
         }
       } catch (err) {
         logError("recordPunch", err);
         try {
-          await queuePunch({ type: "check_in", lat: location.lat, lng: location.lng, method: "face" });
+          await queuePunch({ type: punchType, lat: location.lat, lng: location.lng, method: "face" });
           setDialog({
             title: "Saved offline",
-            message: "We couldn't reach the server — your check-in will be sent once you're back online.",
+            message: `We couldn't reach the server — your ${isCheckOut ? "check-out" : "check-in"} will be sent once you're back online.`,
             onOk: () => router.back(),
           });
         } catch (queueErr) {
           logError("queuePunch", queueErr);
-          setDialog({ title: "Error", message: "Could not save your check-in offline. Please try again." });
+          setDialog({ title: "Error", message: `Could not save your ${isCheckOut ? "check-out" : "check-in"} offline. Please try again.` });
           setStep("preview");
         }
       }
@@ -152,7 +159,7 @@ export default function FaceVerifyScreen() {
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
-        <Text style={styles.title}>Face Check-In</Text>
+        <Text style={styles.title}>{isCheckOut ? "Face Check-Out" : "Face Check-In"}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -173,7 +180,7 @@ export default function FaceVerifyScreen() {
       {(step === "preview" || step === "verifying") && photoUri && (
         <>
           <Text style={styles.hint}>
-            {step === "verifying" ? "Verifying your face…" : "Confirm and verify to check in."}
+            {step === "verifying" ? "Verifying your face…" : `Confirm and verify to ${isCheckOut ? "check out" : "check in"}.`}
           </Text>
           <Image source={{ uri: photoUri }} style={styles.preview} resizeMode="cover" />
           <View style={styles.previewActions}>
@@ -195,7 +202,7 @@ export default function FaceVerifyScreen() {
               ) : (
                 <>
                   <Ionicons name="checkmark-circle-outline" size={20} color={colors.white} />
-                  <Text style={styles.confirmText}>Verify & Check In</Text>
+                  <Text style={styles.confirmText}>{isCheckOut ? "Verify & Check Out" : "Verify & Check In"}</Text>
                 </>
               )}
             </Pressable>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext";
 import { AttendanceSetupError, fetchMySettings, fetchOfficeById, fetchPunchForDate, fetchShiftById, fetchTodayCalendarDay } from "./api";
 import { DayStatus, dayStatus, istDate } from "./rules";
 import { AttendanceSettings, CalendarDay, Office, Punch, Shift } from "./types";
@@ -23,6 +24,7 @@ export interface TodayAttendance {
 /** Everything a Check-In/Check-Out/Attendance screen needs about "today"
  *  for one employee, fetched together and refreshable as a unit. */
 export function useTodayAttendance(userId: string | undefined): TodayAttendance {
+  const { company } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -33,7 +35,15 @@ export function useTodayAttendance(userId: string | undefined): TodayAttendance 
   const [punch, setPunch] = useState<Punch | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!userId) return;
+    // Right after sign-up there's a brief window where `profile` (and so
+    // `userId`) exists but `company` hasn't loaded yet — the attendance/api
+    // module's company_id singleton (set from `company` in app/_layout.tsx)
+    // is still null then, and every query here scopes by it. Waiting for
+    // `company` too, instead of firing with a null company_id (Postgres
+    // then rejects `company_id=eq.null` as an invalid uuid), avoids that
+    // false "Could not load" error; the effect below re-fires once company
+    // arrives since it's in this callback's own dependency array.
+    if (!userId || !company) return;
     try {
       const today = istDate();
       const [mySettings, todayCalendarDay, todayPunch] = await Promise.all([
@@ -56,7 +66,7 @@ export function useTodayAttendance(userId: string | undefined): TodayAttendance 
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, company]);
 
   useEffect(() => {
     // refresh() has no internal catch (see docs/attendance-decisions.md on

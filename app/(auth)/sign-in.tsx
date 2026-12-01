@@ -10,6 +10,7 @@ import { Link } from "expo-router";
 import { useAuth } from "../../src/context/AuthContext";
 import { colors } from "../../src/constants/colors";
 import Screen from "../../src/components/layout/Screen";
+import AuthSplitLayout from "../../src/components/layout/AuthSplitLayout";
 import TejovexLogo from "../../src/components/brand/TejovexLogo";
 import AIHeroRobot from "../../src/components/brand/AIHeroRobot";
 import PremiumInput from "../../src/components/ui/PremiumInput";
@@ -46,49 +47,52 @@ export default function SignInScreen() {
 
   return (
     <Screen edges={["top", "bottom"]}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Animated.View style={{ opacity: fade, alignItems: "center" }}>
-          <TejovexLogo variant="full" size={44} style={styles.logo} />
-          <AIHeroRobot size={130} />
-        </Animated.View>
+      <AuthSplitLayout>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Animated.View style={{ opacity: fade, alignItems: "center" }}>
+            <TejovexLogo variant="full" size={44} style={styles.logo} />
+            <AIHeroRobot size={130} />
+          </Animated.View>
 
-        <Text style={styles.title}>Welcome back</Text>
-        <Text style={styles.subtitle}>Sign in to continue</Text>
+          <Text style={styles.title}>Welcome back</Text>
+          <Text style={styles.subtitle}>Sign in to continue</Text>
 
-        <Text style={styles.label}>Email</Text>
-        <PremiumInput
-          value={email}
-          onChangeText={setEmail}
-          placeholder="you@example.com"
-          autoCapitalize="none"
-          keyboardType="email-address"
-        />
+          <Text style={styles.label}>Email</Text>
+          <PremiumInput
+            value={email}
+            onChangeText={setEmail}
+            placeholder="you@example.com"
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
 
-        <Text style={styles.label}>Password</Text>
-        <PremiumInput
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Your password"
-          secureTextEntry
-        />
+          <Text style={styles.label}>Password</Text>
+          <PremiumInput
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Your password"
+            secureTextEntry
+          />
 
-        <PremiumButton
-          label="Sign In"
-          onPress={handleSignIn}
-          loading={submitting}
-          accessibilityLabel="Sign in"
-          style={{ marginTop: 26 }}
-        />
+          <PremiumButton
+            label="Sign In"
+            onPress={handleSignIn}
+            loading={submitting}
+            accessibilityLabel="Sign in"
+            style={{ marginTop: 26 }}
+          />
 
-        <Link href="/(auth)/sign-up" asChild>
-          <Pressable style={styles.linkBtn}>
-            <Text style={styles.linkText}>Don&apos;t have an account? Sign up</Text>
-          </Pressable>
-        </Link>
-      </ScrollView>
+          <Link href="/(auth)/sign-up" asChild>
+            <Pressable style={styles.linkBtn}>
+              <Text style={styles.linkText}>Don&apos;t have an account? Sign up</Text>
+            </Pressable>
+          </Link>
+        </ScrollView>
+      </AuthSplitLayout>
 
       <AppDialog
         visible={!!dialog}
@@ -101,6 +105,7 @@ export default function SignInScreen() {
 }
 
 const styles = StyleSheet.create({
+  scroll: { flex: 1 },
   content: { padding: 24, paddingTop: 12, flexGrow: 1, justifyContent: "center" },
   logo: { marginBottom: 8 },
   title: {

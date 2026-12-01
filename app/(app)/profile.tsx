@@ -1,12 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../src/context/AuthContext";
@@ -67,12 +60,12 @@ function InfoRow({
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { profile, session, signOut, updateProfile } = useAuth();
+  const { profile, session, signOut } = useAuth();
 
   const [phone, setPhone] = useState("");
   const [phoneReady, setPhoneReady] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [whatsapp, setWhatsapp] = useState("");
+  const [whatsappReady, setWhatsappReady] = useState(false);
   const [dialog, setDialog] = useState<{
     title: string; message: string;
     confirmText?: string; confirmStyle?: "default" | "destructive";
@@ -100,6 +93,27 @@ export default function ProfileScreen() {
     run();
   }, [profile?.id]);
 
+  // Fetch WhatsApp number separately, same reasoning as phone above.
+  useEffect(() => {
+    if (!profile) return;
+    const run = async () => {
+      try {
+        const { data } = await supabase
+          .from("profiles")
+          .select("whatsapp_number")
+          .eq("id", profile.id)
+          .single();
+        const val = (data as { whatsapp_number?: string | null } | null)?.whatsapp_number ?? "";
+        setWhatsapp(val);
+      } catch {
+        // column may not exist yet — silently skip
+      } finally {
+        setWhatsappReady(true);
+      }
+    };
+    run();
+  }, [profile?.id]);
+
   if (!profile) return null;
 
   const initials = getInitials(profile.fullName);
@@ -107,18 +121,6 @@ export default function ProfileScreen() {
   const email = session?.user.email ?? "";
   const roleName =
     profile.role.charAt(0).toUpperCase() + profile.role.slice(1);
-
-  const handleSavePhone = async () => {
-    setSaving(true);
-    try {
-      await updateProfile({ phone: phone.trim() || undefined });
-      setEditing(false);
-    } catch {
-      setDialog({ title: "Error", message: "Could not save phone number. Please try again." });
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const handleDebugPush = async () => {
     const report = await debugPushToken();
@@ -162,6 +164,17 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Link to the fuller Work Info / Personal Details / Identity / Attendance / Leave profile view */}
+        <Pressable
+          style={styles.viewFullProfileBtn}
+          onPress={() => router.push(`/(app)/employee/${profile.id}`)}
+          accessibilityRole="button"
+        >
+          <Ionicons name="person-outline" size={20} color={colors.primary} />
+          <Text style={styles.viewFullProfileText}>View Full Profile</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Pressable>
+
         {/* Info card */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Account Details</Text>
@@ -178,64 +191,23 @@ export default function ProfileScreen() {
 
           <View style={styles.divider} />
 
-          {/* Phone — editable */}
-          <View style={styles.infoRow}>
-            <View style={styles.infoIconWrap}>
-              <Ionicons name="call-outline" size={18} color={colors.primary} />
-            </View>
-            <View style={styles.infoText}>
-              <Text style={styles.infoLabel}>Phone</Text>
-              {editing ? (
-                <TextInput
-                  style={styles.phoneInput}
-                  value={phone}
-                  onChangeText={setPhone}
-                  placeholder="Enter phone number"
-                  placeholderTextColor={colors.muted}
-                  keyboardType="phone-pad"
-                  autoFocus
-                  returnKeyType="done"
-                  onSubmitEditing={handleSavePhone}
-                />
-              ) : (
-                <Text style={styles.infoValue}>
-                  {phoneReady ? (phone || "Not set") : "Loading…"}
-                </Text>
-              )}
-            </View>
-            {editing ? (
-              <View style={styles.phoneActions}>
-                <Pressable
-                  onPress={handleSavePhone}
-                  disabled={saving}
-                  style={[styles.phoneBtn, styles.phoneBtnSave]}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.phoneBtnSaveText}>
-                    {saving ? "Saving…" : "Save"}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    setEditing(false);
-                  }}
-                  style={[styles.phoneBtn, styles.phoneBtnCancel]}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.phoneBtnCancelText}>Cancel</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <Pressable
-                onPress={() => setEditing(true)}
-                style={styles.editBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Edit phone number"
-              >
-                <Ionicons name="pencil-outline" size={16} color={colors.primary} />
-              </Pressable>
-            )}
-          </View>
+          <InfoRow
+            icon="call-outline"
+            label="Phone"
+            value={phoneReady ? (phone || "Not set") : "Loading…"}
+          />
+
+          <View style={styles.divider} />
+
+          <InfoRow
+            icon="logo-whatsapp"
+            label="WhatsApp Number"
+            value={whatsappReady ? (whatsapp || "Not set") : "Loading…"}
+          />
+
+          <Text style={styles.contactHint}>
+            Ask HR or your manager to update your phone or WhatsApp number.
+          </Text>
         </View>
 
         {/* Debug push notifications */}
@@ -311,6 +283,22 @@ const styles = StyleSheet.create({
   },
   roleText: { fontSize: 13, fontWeight: "600", color: colors.primary },
 
+  viewFullProfileBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginBottom: 16,
+    shadowColor: colors.primaryDeep,
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  viewFullProfileText: { flex: 1, fontSize: 15, fontWeight: "700", color: colors.text },
   card: {
     backgroundColor: colors.card,
     borderRadius: 20,
@@ -345,32 +333,7 @@ const styles = StyleSheet.create({
   infoLabel: { fontSize: 11, color: colors.muted, fontWeight: "600", marginBottom: 2 },
   infoValue: { fontSize: 15, color: colors.text, fontWeight: "500" },
 
-  phoneInput: {
-    fontSize: 15,
-    color: colors.text,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.primary,
-    paddingVertical: 2,
-  },
-  phoneActions: { flexDirection: "row", gap: 6 },
-  phoneBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-  },
-  phoneBtnSave: { backgroundColor: colors.primary },
-  phoneBtnSaveText: { color: colors.white, fontSize: 12, fontWeight: "700" },
-  phoneBtnCancel: { backgroundColor: colors.backgroundAlt },
-  phoneBtnCancelText: { color: colors.muted, fontSize: 12, fontWeight: "600" },
-
-  editBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: colors.backgroundAlt,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  contactHint: { fontSize: 12, color: colors.muted, marginTop: 14, lineHeight: 17 },
 
   debugBtn: {
     flexDirection: "row",

@@ -7,10 +7,15 @@ import { Task } from "../types/task";
 
 const CHANNEL_ID = "due-reminders";
 
-// Expo Go on Android crashes when notifications are set up, so skip it there
+// Expo Go on Android crashes when notifications are set up, so skip it
+// there. executionEnvironment === StoreClient covers "Expo Go or a dev
+// client build" per expo-constants' own docs, and wasn't matching at all
+// for at least one real device in Expo Go — appOwnership === "expo" is
+// the older but unambiguous "really is Expo Go" signal, kept as a fallback.
 const isExpoGoAndroid =
   Platform.OS === "android" &&
-  Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+  (Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
+    Constants.appOwnership === "expo");
 
 const notificationsSupported = Platform.OS !== "web" && !isExpoGoAndroid;
 
@@ -24,16 +29,30 @@ Notifications.setNotificationHandler({
   }),
 });
 
+// Neither caller of setupNotifications() awaits/blocks on it, so on its own
+// this shouldn't be able to freeze anything — but on at least one real
+// device, setNotificationChannelAsync() below was observed failing and
+// being re-invoked continuously (hundreds of times/sec, saturating the JS
+// bridge), regardless of the isExpoGoAndroid guard above. Whatever is
+// re-triggering it, a one-shot circuit breaker stops the flood outright:
+// the crashing native call fires at most once per app session.
+let notificationChannelAttempted = false;
+
 // Ask for permission and set up the Android channel. Returns true if allowed.
 export async function setupNotifications(): Promise<boolean> {
   if (!notificationsSupported) return false;
 
   try {
-    if (Platform.OS === "android") {
-      await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-        name: "Due reminders",
-        importance: AndroidImportance.DEFAULT,
-      });
+    if (Platform.OS === "android" && !notificationChannelAttempted) {
+      notificationChannelAttempted = true;
+      try {
+        await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+          name: "Due reminders",
+          importance: AndroidImportance.DEFAULT,
+        });
+      } catch (channelError) {
+        console.warn("Notification channel setup failed (will not retry this session):", channelError);
+      }
     }
 
     const current = await Notifications.getPermissionsAsync();
@@ -48,8 +67,15 @@ export async function setupNotifications(): Promise<boolean> {
   }
 }
 
-// Get the Expo push token for this device and save it to the user's profile row.
-export async function registerPushToken(): Promise<void> {
+// Get the Expo push token for this device and save it to the user's profile
+// row. Takes userId rather than calling supabase.auth.getUser() itself —
+// this runs as a direct consequence of onAuthStateChange firing (see
+// AuthContext.tsx), and getUser() can silently refresh a near-expiry
+// session, which fires another onAuthStateChange event, which calls this
+// again, which can refresh again — a real feedback loop, not just a timing
+// issue. The caller already has the user id from the session it's reacting
+// to, so there's no need to ask the auth client again here.
+export async function registerPushToken(userId: string): Promise<void> {
   if (!notificationsSupported) return;
 
   try {
@@ -61,10 +87,6 @@ export async function registerPushToken(): Promise<void> {
 
     const { data: tokenData } = await Notifications.getExpoPushTokenAsync({ projectId });
     const token = tokenData;
-
-    const { data: userData } = await supabase.auth.getUser();
-    const userId = userData.user?.id;
-    if (!userId) return;
 
     await supabase.from("profiles").update({ push_token: token }).eq("id", userId);
   } catch (error) {

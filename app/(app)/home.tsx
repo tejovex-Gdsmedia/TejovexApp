@@ -1,17 +1,43 @@
-import { useCallback, useMemo, useState } from "react";
-import { Dimensions, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Dimensions, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../src/context/AuthContext";
 import { useTaskStore } from "../../src/store/taskStore";
 import { colors } from "../../src/constants/colors";
+import { WEB_MAX_WIDTH } from "../../src/constants/layout";
 import Screen from "../../src/components/layout/Screen";
 import { useTodayAttendance } from "../../src/attendance/hooks";
-import { istMinutesOfDay } from "../../src/attendance/rules";
+import { istDate, istMinutesOfDay } from "../../src/attendance/rules";
+import { fetchReportees, fetchTodayPunchesFor, fetchPunchHistory, fetchCalendarDaysInRange } from "../../src/attendance/api";
+import { CalendarDay, Punch } from "../../src/attendance/types";
+import ReporteesCard, { Reportee } from "../../src/components/ReporteesCard";
+import WorkScheduleCard from "../../src/components/WorkScheduleCard";
+
+const IST_OFFSET_MS = (5 * 60 + 30) * 60000;
+const DAY_MS = 86400000;
+
+/** The 7 "YYYY-MM-DD" (IST) dates of the current week, Sunday first. */
+function currentWeekDates(): string[] {
+  const istNow = new Date(Date.now() + IST_OFFSET_MS);
+  const dayOfWeek = istNow.getUTCDay(); // 0 = Sunday
+  return Array.from({ length: 7 }, (_, i) => istDate(new Date(Date.now() + (i - dayOfWeek) * DAY_MS)));
+}
 
 const CARD_GAP = 12;
 const SIDE_PAD = 20;
-const CARD_WIDTH = (Dimensions.get("window").width - SIDE_PAD * 2 - CARD_GAP) / 2;
+// Clamped to the same width app/_layout.tsx caps the whole app to on web
+// (see src/constants/layout.ts) — otherwise these would size off the full
+// (unconstrained) browser window.
+const CONTENT_WIDTH = Platform.OS === "web" ? Math.min(Dimensions.get("window").width, WEB_MAX_WIDTH) : Dimensions.get("window").width;
+// Mobile stays a fixed 2-column grid (phone screens are narrow enough that
+// more columns wouldn't fit anyway). On web, a wide desktop window would
+// otherwise stretch just 2 cards to an absurd width — size columns off a
+// target card width instead, so a big monitor gets more, properly-sized
+// cards per row rather than 2 huge ones.
+const TARGET_WEB_CARD_WIDTH = 260;
+const GRID_COLUMNS = Platform.OS === "web" ? Math.max(2, Math.floor(CONTENT_WIDTH / TARGET_WEB_CARD_WIDTH)) : 2;
+const CARD_WIDTH = (CONTENT_WIDTH - SIDE_PAD * 2 - CARD_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
 
 function greetingForNow(): string {
   const hour = Math.floor(istMinutesOfDay(new Date()) / 60);
@@ -22,6 +48,30 @@ function greetingForNow(): string {
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+}
+
+function formatDuration(totalSeconds: number): string {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = Math.floor(totalSeconds % 60);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+
+/** Ticks once a second while checked in and not yet checked out; null otherwise. */
+function useLiveCheckInDuration(checkInAt: string | null | undefined, checkOutAt: string | null | undefined): string | null {
+  const [, forceTick] = useState(0);
+  const running = !!checkInAt && !checkOutAt;
+
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => forceTick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+
+  if (!running || !checkInAt) return null;
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(checkInAt).getTime()) / 1000));
+  return formatDuration(seconds);
 }
 
 interface GridCardProps {
@@ -56,9 +106,45 @@ export default function HomeScreen() {
   const [reminderDismissed, setReminderDismissed] = useState(false);
   const isAttendanceAdmin = profile?.role === "manager" || profile?.role === "hr";
 
+  const [reportees, setReportees] = useState<Reportee[]>([]);
+  const [reporteePunches, setReporteePunches] = useState<Map<string, Punch>>(new Map());
+  const [reporteesLoading, setReporteesLoading] = useState(isAttendanceAdmin);
+
+  const loadReportees = useCallback(async () => {
+    if (!profile || !isAttendanceAdmin) return;
+    try {
+      const list = await fetchReportees(profile.id);
+      setReportees(list);
+      setReporteePunches(await fetchTodayPunchesFor(list.map((r) => r.id)));
+    } finally {
+      setReporteesLoading(false);
+    }
+  }, [profile, isAttendanceAdmin]);
+
+  const weekDates = useMemo(() => currentWeekDates(), []);
+  const [weekPunches, setWeekPunches] = useState<Punch[]>([]);
+  const [weekCalendarDays, setWeekCalendarDays] = useState<CalendarDay[]>([]);
+  const [scheduleLoading, setScheduleLoading] = useState(true);
+
+  const loadWorkSchedule = useCallback(async () => {
+    if (!profile) return;
+    try {
+      const [punches, calendarDays] = await Promise.all([
+        fetchPunchHistory(profile.id, weekDates[0], weekDates[6]),
+        fetchCalendarDaysInRange(weekDates[0], weekDates[6]),
+      ]);
+      setWeekPunches(punches);
+      setWeekCalendarDays(calendarDays);
+    } finally {
+      setScheduleLoading(false);
+    }
+  }, [profile, weekDates]);
+
   useFocusEffect(
     useCallback(() => {
       attendance.refresh().catch(() => {});
+      loadReportees().catch(() => setReporteesLoading(false));
+      loadWorkSchedule().catch(() => setScheduleLoading(false));
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [profile?.id])
   );
@@ -82,6 +168,8 @@ export default function HomeScreen() {
     ).length;
   }, [tasks, profile]);
 
+  const liveDuration = useLiveCheckInDuration(attendance.punch?.checkInAt, attendance.punch?.checkOutAt);
+
   const attendanceSubtitle = attendance.loading
     ? "Loading..."
     : attendance.error
@@ -97,9 +185,13 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await attendance.refresh().catch(() => {});
+    await Promise.all([
+      attendance.refresh().catch(() => {}),
+      loadReportees().catch(() => {}),
+      loadWorkSchedule().catch(() => {}),
+    ]);
     setRefreshing(false);
-  }, [attendance]);
+  }, [attendance, loadReportees, loadWorkSchedule]);
 
   return (
     <Screen>
@@ -127,16 +219,31 @@ export default function HomeScreen() {
           </View>
         )}
 
+        {isAttendanceAdmin && (
+          <ReporteesCard reportees={reportees} punchByUserId={reporteePunches} loading={reporteesLoading} />
+        )}
+
         {/* Grid */}
         <View style={styles.grid}>
-          <GridCard
-            icon="finger-print-outline"
-            iconBg={colors.primary}
-            title="My Attendance"
-            subtitle={attendanceSubtitle}
-            buttonLabel="Go To Attendance"
-            onPress={() => router.push("/(app)/attendance")}
-          />
+          {liveDuration ? (
+            <GridCard
+              icon="finger-print-outline"
+              iconBg={colors.status.complete}
+              title="Checked In"
+              subtitle={liveDuration}
+              buttonLabel="Check Out"
+              onPress={() => router.push("/(app)/attendance/check-out")}
+            />
+          ) : (
+            <GridCard
+              icon="finger-print-outline"
+              iconBg={colors.primary}
+              title="My Attendance"
+              subtitle={attendanceSubtitle}
+              buttonLabel="Go To Attendance"
+              onPress={() => router.push("/(app)/attendance")}
+            />
+          )}
           <GridCard
             icon="checkmark-done-outline"
             iconBg={colors.primaryDeep}
@@ -166,6 +273,14 @@ export default function HomeScreen() {
             </>
           )}
         </View>
+
+        <WorkScheduleCard
+          weekDates={weekDates}
+          shift={attendance.shift}
+          punches={weekPunches}
+          calendarDays={weekCalendarDays}
+          loading={scheduleLoading}
+        />
       </ScrollView>
     </Screen>
   );
@@ -198,6 +313,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: CARD_GAP,
+    marginBottom: 20,
   },
   card: {
     width: CARD_WIDTH,

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { supabase } from "../lib/supabase";
 import { sendPushToUser } from "../utils/notifications";
+import { sendWhatsApp } from "../utils/whatsapp";
 import {
   ActivityEntry,
   ActivityRow,
@@ -36,7 +37,13 @@ interface TaskState {
   activity: Record<string, ActivityEntry[]>;
   loading: boolean;
   error: string | null;
+  // Set once by app/_layout.tsx from AuthContext's company, so every store
+  // action below can scope its own queries without every call site (8+
+  // screens call fetchTasks()/fetchProfiles() with no args today) having to
+  // thread a companyId through.
+  companyId: string | null;
 
+  setCompanyId: (companyId: string | null) => void;
   fetchTasks: () => Promise<void>;
   fetchProfiles: () => Promise<void>;
   createTask: (input: NewTask) => Promise<void>;
@@ -66,13 +73,19 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
   activity: {},
   loading: false,
   error: null,
+  companyId: null,
+
+  setCompanyId: (companyId) => set({ companyId }),
 
   fetchTasks: async () => {
+    const { companyId } = get();
+    if (!companyId) return;
     set({ loading: true, error: null });
 
     const { data, error } = await supabase
       .from("tasks")
       .select(TASK_SELECT)
+      .eq("company_id", companyId)
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -84,9 +97,13 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
   },
 
   fetchProfiles: async () => {
+    const { companyId } = get();
+    if (!companyId) return;
+
     const { data, error } = await supabase
       .from("profiles")
       .select("id, full_name, role")
+      .eq("company_id", companyId)
       .order("full_name", { ascending: true });
 
     if (error) {
@@ -104,6 +121,11 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
       fail(set, "You must be signed in to create a task.");
       return;
     }
+    const { companyId } = get();
+    if (!companyId) {
+      fail(set, "Your account isn't linked to a company yet.");
+      return;
+    }
 
     const { data: inserted, error } = await supabase
       .from("tasks")
@@ -118,6 +140,7 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
         frequency_note: input.frequencyNote,
         assignee_id: input.assigneeId,
         created_by: userId,
+        company_id: companyId,
       })
       .select("id")
       .single();
@@ -150,7 +173,7 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
     // Upload attachments added during task creation
     if (input.attachments && input.attachments.length > 0) {
       const uploads = await uploadTaskFiles(input.attachments, taskId);
-      await insertAttachmentRecords(uploads, taskId, null, userId);
+      await insertAttachmentRecords(uploads, taskId, null, userId, companyId);
     }
 
     // Notify the assignee that a task was assigned to them
@@ -161,6 +184,10 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
         input.title,
         { taskId }
       ).catch(() => {});
+      sendWhatsApp(input.assigneeId, "task_assigned", [
+        input.title,
+        input.dueDate ?? "no due date",
+      ]).catch(() => {});
     }
 
     await get().fetchTasks();
@@ -205,15 +232,21 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
     }
 
     // Notify new assignee if reassigned
-    if (changes.assigneeId) {
+    const previousTask = previousTasks.find((t) => t.id === id);
+    if (changes.assigneeId && changes.assigneeId !== previousTask?.assigneeId) {
       const task = get().tasks.find((t) => t.id === id);
       const title = changes.title ?? task?.title ?? "A task";
+      const dueDate = changes.dueDate ?? task?.dueDate ?? previousTask?.dueDate ?? null;
       sendPushToUser(
         changes.assigneeId,
         "Task assigned to you",
         title,
         { taskId: id }
       ).catch(() => {});
+      sendWhatsApp(changes.assigneeId, "task_assigned", [
+        title,
+        dueDate ?? "no due date",
+      ]).catch(() => {});
     }
 
     if (changes.reminders !== undefined) {
@@ -403,6 +436,7 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
       fail(set, "You must be signed in.");
       return;
     }
+    const { companyId } = get();
 
     let commentId: string | null = null;
 
@@ -422,9 +456,9 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
     }
 
     // Upload attachments and link to task (and comment if present)
-    if (attachments.length > 0) {
+    if (attachments.length > 0 && companyId) {
       const uploads = await uploadTaskFiles(attachments, taskId);
-      await insertAttachmentRecords(uploads, taskId, commentId, userId);
+      await insertAttachmentRecords(uploads, taskId, commentId, userId, companyId);
     }
 
     // Mark complete (optimistic update)
@@ -444,5 +478,5 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
   },
 
   reset: () =>
-    set({ tasks: [], profiles: [], comments: {}, activity: {}, loading: false, error: null }),
+    set({ tasks: [], profiles: [], comments: {}, activity: {}, loading: false, error: null, companyId: null }),
 }));
