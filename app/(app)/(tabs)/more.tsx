@@ -74,6 +74,19 @@ export default function MoreScreen() {
           </Pressable>
         )}
 
+        {isAttendanceAdmin && (
+          <Pressable
+            style={styles.linkRow}
+            onPress={() => router.push("/(app)/settings/web-access")}
+            accessibilityRole="button"
+            accessibilityLabel="Web Access"
+          >
+            <Ionicons name="desktop" size={20} color={colors.primary} />
+            <Text style={styles.linkRowText}>Web Access</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        )}
+
         <PremiumButton
           label="Sign out"
           onPress={confirmSignOut}

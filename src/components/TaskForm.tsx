@@ -81,7 +81,18 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
     initialValues?.subscriberIds ?? []
   );
   const [dueDate, setDueDate] = useState<Date | null>(
-    initialValues?.dueDate ? new Date(initialValues.dueDate) : null
+    initialValues?.dueDate
+      ? new Date(initialValues.dueDate)
+      : // On web the due-date <input type="date"> always renders a value
+        // (it falls back to today when there's nothing to show — see
+        // DatePicker.tsx), so leaving this state null gave a field that
+        // looked already filled in but silently failed "Due date is
+        // required" unless the user touched it. Native's own Pressable
+        // shows an explicit "Select date" placeholder when null, so it
+        // doesn't have this mismatch and keeps requiring a real tap.
+        Platform.OS === "web"
+        ? new Date()
+        : null
   );
   const [endDate, setEndDate] = useState<Date | null>(
     initialValues?.endDate ? new Date(initialValues.endDate) : null

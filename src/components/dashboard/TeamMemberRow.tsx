@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet } from "react-native";
 import { colors } from "../../constants/colors";
+import Avatar from "../ui/Avatar";
 
 export type MemberStatus = "complete" | "in_progress" | "pending";
 
@@ -19,20 +20,14 @@ interface TeamMemberRowProps {
   name: string;
   subtitle: string;
   status: MemberStatus;
+  avatarUrl?: string | null;
 }
 
-export default function TeamMemberRow({ name, subtitle, status }: TeamMemberRowProps) {
-  const initials = name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
+export default function TeamMemberRow({ name, subtitle, status, avatarUrl }: TeamMemberRowProps) {
   return (
     <View style={styles.row}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{initials}</Text>
+      <View style={styles.avatarWrap}>
+        <Avatar name={name} avatarUrl={avatarUrl} size={36} />
       </View>
       <View style={styles.info}>
         <Text style={styles.name}>{name}</Text>
@@ -49,16 +44,7 @@ export default function TeamMemberRow({ name, subtitle, status }: TeamMemberRowP
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", paddingVertical: 10 },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.lavender,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  avatarText: { fontSize: 13, fontWeight: "700", color: colors.primaryDeep },
+  avatarWrap: { marginRight: 12 },
   info: { flex: 1 },
   name: { fontSize: 14, fontWeight: "600", color: colors.text },
   subtitle: { fontSize: 12, color: colors.muted, marginTop: 2 },

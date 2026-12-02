@@ -1,0 +1,139 @@
+// Web portal login gate (office IP allowlist + GPS geofence + VPN/proxy
+// detection) — called from src/context/AuthContext.tsx's signIn(), web only.
+// Mobile never imports this module.
+//
+// Runs entirely BEFORE the real, persisted sign-in. supabase-js's own
+// signInWithPassword() both verifies the password AND immediately persists
+// + broadcasts the new session (onAuthStateChange fires synchronously),
+// which the rest of the app reacts to right away (root layout routes to
+// /home the instant a session exists) — there is no way to delay that once
+// it's called. So verifying this gate has to happen against a SEPARATE,
+// unpersisted password check first: a raw call to GoTrue's own token
+// endpoint, bypassing the shared `supabase` client entirely, just to get a
+// short-lived access token to probe the guard with. Only once the guard
+// passes does AuthContext.signIn() call the real supabase.auth.signInWithPassword().
+// (An earlier version ran the guard after the real sign-in and signed back
+// out on rejection — that raced against the app's own session-driven
+// navigation and could silently strand the user back on /sign-in with no
+// error shown, since by the time it rejected, the screen that was meant to
+// show the message had already unmounted and remounted.)
+//
+// Deliberately two round-trips to supabase/functions/web-login-guard rather
+// than one: the first call carries no location at all, so a company that
+// hasn't opted into this feature (web_login_enabled = false, the default)
+// never triggers a browser location permission prompt on login — that
+// would be a real UX regression for every other company on this app, not
+// just the one that turned the feature on. Only once the guard reports
+// back that THIS company both has it enabled and actually needs a location
+// (an office work-mode employee) do we ask the browser for one and retry.
+
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!;
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
+
+interface GuardResult {
+  ok: boolean;
+  skipped?: boolean;
+  reason?: string;
+  message?: string;
+}
+
+export function requestBrowserLocation(): Promise<{ lat: number; lng: number } | null> {
+  return new Promise((resolve) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  });
+}
+
+/**
+ * Verifies email/password against Supabase Auth WITHOUT using the shared
+ * `supabase` client — a raw call to GoTrue's own REST endpoint, so nothing
+ * is persisted and no onAuthStateChange listener anywhere in the app fires.
+ * Throws with Supabase's own message on bad credentials (sign-in.tsx shows
+ * it exactly as it would have from a direct signInWithPassword() failure).
+ */
+async function verifyPasswordOnly(email: string, password: string): Promise<string> {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body?.access_token) {
+    throw new Error(body?.error_description || body?.msg || "Invalid email or password.");
+  }
+  return body.access_token as string;
+}
+
+async function callGuard(token: string, lat: number | null, lng: number | null): Promise<GuardResult> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/web-login-guard`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        apikey: SUPABASE_ANON_KEY,
+      },
+      body: JSON.stringify({ lat, lng }),
+    });
+    if (!res.ok) {
+      console.warn("[webLoginGuard] guard call failed, allowing login:", res.status);
+      return { ok: true, skipped: true };
+    }
+    return (await res.json()) as GuardResult;
+  } catch (error) {
+    // The guard function itself is unreachable (deploy/CORS/network issue) —
+    // fail open rather than lock every web login out over an infra hiccup
+    // in a brand-new, opt-in-only feature.
+    console.warn("[webLoginGuard] guard call threw, allowing login:", error);
+    return { ok: true, skipped: true };
+  }
+}
+
+/**
+ * Verifies the password, then runs the office IP/geofence/VPN gate — all
+ * before any session is created. Resolves with the GPS coordinates to use
+ * for the auto check-in that follows (null if none were needed/available),
+ * or throws an Error whose message is meant to be shown to the user
+ * directly. Only on success should the caller go on to call the real
+ * supabase.auth.signInWithPassword().
+ */
+export async function enforceWebLoginRestrictions(
+  email: string,
+  password: string
+): Promise<{ lat: number | null; lng: number | null }> {
+  const token = await verifyPasswordOnly(email, password);
+
+  let result = await callGuard(token, null, null);
+
+  if (result.skipped) {
+    return { lat: null, lng: null };
+  }
+
+  if (!result.ok && result.reason === "location_denied") {
+    const location = await requestBrowserLocation();
+    if (!location) {
+      throw new Error(
+        result.message ??
+          "Location access is required to log in from the web portal. Please allow location access and try again."
+      );
+    }
+    result = await callGuard(token, location.lat, location.lng);
+    if (!result.ok) {
+      throw new Error(result.message ?? "You can't log in to the web portal right now.");
+    }
+    return { lat: location.lat, lng: location.lng };
+  }
+
+  if (!result.ok) {
+    throw new Error(result.message ?? "You can't log in to the web portal right now.");
+  }
+
+  return { lat: null, lng: null };
+}

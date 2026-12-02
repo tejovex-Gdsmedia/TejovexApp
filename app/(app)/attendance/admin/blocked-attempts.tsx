@@ -19,7 +19,15 @@ const REASON_LABELS: Record<string, string> = {
   location_unavailable: "Location unavailable",
   verification_failed: "Biometric verification failed",
   invalid_method: "Invalid verification method",
+  vpn_detected: "VPN or proxy detected",
+  ip_not_allowed: "Device IP not on the office allowlist",
   error: "Unexpected error",
+};
+
+const TYPE_LABELS: Record<string, string> = {
+  check_in: "Check-in",
+  check_out: "Check-out",
+  web_login: "Web login",
 };
 
 export default function BlockedAttemptsScreen() {
@@ -71,7 +79,7 @@ export default function BlockedAttemptsScreen() {
           <View style={styles.row}>
             <Text style={styles.name}>{item.userName ?? "Unknown"}</Text>
             <Text style={styles.reason}>
-              {item.type === "check_in" ? "Check-in" : "Check-out"} · {REASON_LABELS[item.reason] ?? item.reason}
+              {TYPE_LABELS[item.type] ?? item.type} · {REASON_LABELS[item.reason] ?? item.reason}
               {item.distanceMeters !== null ? ` · ${Math.round(item.distanceMeters)}m away` : ""}
             </Text>
             <Text style={styles.time}>{new Date(item.createdAt).toLocaleString()}</Text>

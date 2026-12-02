@@ -7,6 +7,12 @@ export type WorkMode = "office" | "wfh";
 // fingerprint or Face Unlock, via expo-local-authentication.
 export type VerificationMethod = "biometric";
 export type PunchType = "check_in" | "check_out";
+// attendance_attempts.type also logs blocked web-portal sign-ins, which are
+// neither a check-in nor a check-out attempt — see AttendanceAttempt below.
+export type AttemptType = PunchType | "web_login";
+// Widened for the web portal's own auto check-in/out (src/context/AuthContext.tsx).
+// Device binding (src/attendance/verification.ts) only ever applies to 'biometric'.
+export type PunchMethod = "biometric" | "face" | "web";
 export type RequestStatus = "pending" | "manager_approved" | "approved" | "rejected";
 export type CalendarKind = "weekend" | "holiday";
 
@@ -58,7 +64,7 @@ export interface AttendanceAttempt {
   id: string;
   userId: string;
   userName?: string;
-  type: PunchType;
+  type: AttemptType;
   reason: string;
   lat: number | null;
   lng: number | null;
@@ -215,7 +221,7 @@ export interface PunchRow {
 export interface AttendanceAttemptRow {
   id: string;
   user_id: string;
-  type: PunchType;
+  type: AttemptType;
   reason: string;
   lat: number | null;
   lng: number | null;

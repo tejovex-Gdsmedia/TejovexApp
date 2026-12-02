@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../../src/context/AuthContext";
@@ -9,6 +8,7 @@ import Screen from "../../../src/components/layout/Screen";
 import PremiumInput from "../../../src/components/ui/PremiumInput";
 import PremiumButton from "../../../src/components/ui/PremiumButton";
 import AppDialog from "../../../src/components/ui/AppDialog";
+import Avatar from "../../../src/components/ui/Avatar";
 import DatePicker from "../../../src/components/ui/DatePicker";
 import { uploadAvatar } from "../../../src/utils/storage";
 import {
@@ -88,7 +88,7 @@ function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap;
 export default function EmployeeProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { profile } = useAuth();
+  const { profile, refreshProfile } = useAuth();
 
   const isSelf = profile?.id === id;
   const isHr = profile?.role === "hr";
@@ -217,6 +217,11 @@ export default function EmployeeProfileScreen() {
         if (!url) throw new Error("Could not upload the image.");
         await updatePersonalDetails(id, { avatarUrl: url });
         await load();
+        // Refresh the signed-in user's own profile too when they change
+        // their own picture, so the TopBar and everywhere else that reads
+        // AuthContext's `profile` (not this screen's separately-fetched
+        // `employee`) picks it up immediately.
+        if (isSelf) await refreshProfile();
       } catch (err) {
         setDialog({ title: "Could not update photo", message: err instanceof Error ? err.message : "Please try again." });
       } finally {
@@ -320,8 +325,6 @@ export default function EmployeeProfileScreen() {
     );
   }
 
-  const initials = getInitials(employee.fullName);
-  const avatarColor = getAvatarColor(employee.fullName);
   const roleName = employee.role.charAt(0).toUpperCase() + employee.role.slice(1);
   const employmentLabel = employee.employmentType
     ? employee.employmentType.charAt(0).toUpperCase() + employee.employmentType.slice(1)
@@ -336,12 +339,8 @@ export default function EmployeeProfileScreen() {
 
         <View style={styles.avatarSection}>
           <View style={styles.avatarWrap}>
-            <View style={[styles.avatar, { backgroundColor: avatarColor }]}>
-              {employee.avatarUrl ? (
-                <Image source={{ uri: employee.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
-              ) : (
-                <Text style={styles.avatarText}>{initials}</Text>
-              )}
+            <View style={styles.avatar}>
+              <Avatar name={employee.fullName} avatarUrl={employee.avatarUrl} size={88} />
               {uploadingAvatar && (
                 <View style={[StyleSheet.absoluteFill, styles.avatarOverlay]}>
                   <ActivityIndicator color={colors.white} />
@@ -650,7 +649,6 @@ const styles = StyleSheet.create({
     width: 88, height: 88, borderRadius: 44, alignItems: "center", justifyContent: "center", overflow: "hidden",
     shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4,
   },
-  avatarText: { color: colors.white, fontSize: 32, fontWeight: "700", letterSpacing: 1 },
   avatarOverlay: {
     backgroundColor: "rgba(0,0,0,0.35)", alignItems: "center", justifyContent: "center",
   },

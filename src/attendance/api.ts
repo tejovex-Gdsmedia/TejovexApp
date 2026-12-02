@@ -34,6 +34,7 @@ import {
   Punch,
   PunchRow,
   PunchType,
+  PunchMethod,
   RegularizationRequestRow,
   ShiftRow,
   WorkMode,
@@ -241,7 +242,7 @@ export async function recordPunch(params: {
   type: PunchType;
   lat?: number | null;
   lng?: number | null;
-  method: "biometric" | "face";
+  method: PunchMethod;
   deviceId?: string | null;
 }): Promise<RpcResult> {
   return rpc("record_punch", {
@@ -623,18 +624,18 @@ export async function updateEmployeeManager(employeeId: string, managerId: strin
 // other active employee in the company when nobody has manager_id set yet
 // (e.g. right after add_manager_hierarchy.sql runs, before HR assigns
 // anyone), so the Reportees card isn't just empty on day one.
-export async function fetchReportees(managerId: string): Promise<{ id: string; fullName: string }[]> {
+export async function fetchReportees(managerId: string): Promise<{ id: string; fullName: string; avatarUrl: string | null }[]> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, full_name, manager_id")
+    .select("id, full_name, manager_id, avatar_url")
     .eq("company_id", currentCompanyId)
     .neq("id", managerId)
     .order("full_name");
   if (error) throw error;
-  const rows = data as { id: string; full_name: string; manager_id: string | null }[];
+  const rows = data as { id: string; full_name: string; manager_id: string | null; avatar_url: string | null }[];
   const direct = rows.filter((r) => r.manager_id === managerId);
   const pool = direct.length > 0 ? direct : rows.filter((r) => r.manager_id === null);
-  return pool.map((r) => ({ id: r.id, fullName: r.full_name }));
+  return pool.map((r) => ({ id: r.id, fullName: r.full_name, avatarUrl: r.avatar_url }));
 }
 
 export async function fetchTodayPunchesFor(userIds: string[], date: string = istDate()): Promise<Map<string, Punch>> {

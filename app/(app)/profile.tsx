@@ -7,34 +7,8 @@ import { supabase } from "../../src/lib/supabase";
 import { colors } from "../../src/constants/colors";
 import Screen from "../../src/components/layout/Screen";
 import AppDialog from "../../src/components/ui/AppDialog";
+import Avatar from "../../src/components/ui/Avatar";
 import { debugPushToken } from "../../src/utils/notifications";
-
-const AVATAR_COLORS = [
-  colors.accent,
-  colors.primary,
-  colors.primaryDeep,
-  "#7C3AED",
-  "#059669",
-  "#D97706",
-  "#DB2777",
-  "#0891B2",
-];
-
-function getInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }
-  return fullName.slice(0, 2).toUpperCase();
-}
-
-function getAvatarColor(name: string): string {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) & 0xffff;
-  }
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
-}
 
 function InfoRow({
   icon,
@@ -116,8 +90,6 @@ export default function ProfileScreen() {
 
   if (!profile) return null;
 
-  const initials = getInitials(profile.fullName);
-  const avatarColor = getAvatarColor(profile.fullName);
   const email = session?.user.email ?? "";
   const roleName =
     profile.role.charAt(0).toUpperCase() + profile.role.slice(1);
@@ -155,9 +127,7 @@ export default function ProfileScreen() {
 
         {/* Avatar */}
         <View style={styles.avatarSection}>
-          <View style={[styles.avatar, { backgroundColor: avatarColor }]}>
-            <Text style={styles.avatarText}>{initials}</Text>
-          </View>
+          <Avatar name={profile.fullName} avatarUrl={profile.avatarUrl} size={88} />
           <Text style={styles.name}>{profile.fullName}</Text>
           <View style={styles.roleBadge}>
             <Text style={styles.roleText}>{roleName}</Text>
@@ -255,26 +225,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   avatarSection: { alignItems: "center", paddingVertical: 24 },
-  avatar: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 14,
-    shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  avatarText: {
-    color: colors.white,
-    fontSize: 32,
-    fontWeight: "700",
-    letterSpacing: 1,
-  },
-  name: { fontSize: 22, fontWeight: "700", color: colors.text, marginBottom: 8 },
+  name: { fontSize: 22, fontWeight: "700", color: colors.text, marginTop: 14, marginBottom: 8 },
   roleBadge: {
     backgroundColor: colors.backgroundAlt,
     borderRadius: 20,

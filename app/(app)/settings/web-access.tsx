@@ -1,0 +1,219 @@
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { colors } from "../../../src/constants/colors";
+import Screen from "../../../src/components/layout/Screen";
+import AppDialog from "../../../src/components/ui/AppDialog";
+import PremiumButton from "../../../src/components/ui/PremiumButton";
+import PremiumInput from "../../../src/components/ui/PremiumInput";
+import { useAuth } from "../../../src/context/AuthContext";
+import { supabase } from "../../../src/lib/supabase";
+
+export default function WebAccessSettingsScreen() {
+  const { profile, company } = useAuth();
+  const router = useRouter();
+  const allowed = profile?.role === "manager" || profile?.role === "hr";
+
+  const [loading, setLoading] = useState(true);
+  const [enabled, setEnabled] = useState(false);
+  const [allowlistText, setAllowlistText] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [bufferMeters, setBufferMeters] = useState("150");
+  const [saving, setSaving] = useState(false);
+  const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null);
+
+  useEffect(() => {
+    if (!profile) return;
+    if (!allowed) {
+      router.back();
+      return;
+    }
+    if (!company) return;
+
+    const load = async () => {
+      try {
+        const { data } = await supabase
+          .from("company_settings")
+          .select("web_login_enabled, web_login_ip_allowlist, web_login_ipqs_api_key, web_geofence_buffer_meters")
+          .eq("company_id", company.id)
+          .maybeSingle();
+        if (data) {
+          setEnabled(!!data.web_login_enabled);
+          setAllowlistText(((data.web_login_ip_allowlist as string[] | null) ?? []).join("\n"));
+          setApiKey(data.web_login_ipqs_api_key ?? "");
+          setBufferMeters(String(data.web_geofence_buffer_meters ?? 150));
+        }
+      } catch {
+        // No row yet — leave defaults
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [profile?.id, allowed, company]);
+
+  if (!profile || !allowed || !company) {
+    return (
+      <Screen>
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.primary} />
+        </View>
+      </Screen>
+    );
+  }
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const allowlist = allowlistText
+        .split(/[\n,]/)
+        .map((ip) => ip.trim())
+        .filter(Boolean);
+      const buffer = Math.max(0, parseInt(bufferMeters, 10) || 150);
+
+      const { error } = await supabase.from("company_settings").upsert(
+        {
+          company_id: company.id,
+          created_by: profile.id,
+          web_login_enabled: enabled,
+          web_login_ip_allowlist: allowlist,
+          web_login_ipqs_api_key: apiKey.trim() || null,
+          web_geofence_buffer_meters: buffer,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "company_id" }
+      );
+      if (error) throw error;
+      setDialog({ title: "Saved", message: "Web access settings have been saved." });
+    } catch (error) {
+      setDialog({
+        title: "Could not save",
+        message: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Screen edges={["bottom"]}>
+      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+        <Pressable
+          style={styles.backBtn}
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
+        </Pressable>
+
+        <Text style={styles.heading}>Web Access</Text>
+        <Text style={styles.subheading}>
+          Restrict the web portal to registered office computers, inside the office geofence, with no VPN or
+          proxy. Mobile is never affected by these settings.
+        </Text>
+
+        {loading ? (
+          <ActivityIndicator color={colors.primary} style={styles.loader} />
+        ) : (
+          <>
+            <Text style={styles.label}>Status</Text>
+            <View style={styles.chipRow}>
+              {[false, true].map((value) => (
+                <Pressable
+                  key={String(value)}
+                  onPress={() => setEnabled(value)}
+                  style={[styles.chip, enabled === value && styles.chipSelected]}
+                >
+                  <Text style={[styles.chipText, enabled === value && styles.chipTextSelected]}>
+                    {value ? "Enabled" : "Disabled"}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            {!enabled && (
+              <Text style={styles.hint}>
+                Off by default. While disabled, web login and the fields below behave exactly as they do today —
+                no IP, location, or VPN checks, and no automatic check-in/out.
+              </Text>
+            )}
+
+            <Text style={styles.label}>Allowed office IP addresses</Text>
+            <Text style={styles.hint}>One per line. Leave empty to skip the IP check (geofence/VPN still apply).</Text>
+            <PremiumInput
+              value={allowlistText}
+              onChangeText={setAllowlistText}
+              placeholder={"203.0.113.10\n203.0.113.11"}
+              autoCapitalize="none"
+              multiline
+              style={styles.multiline}
+            />
+
+            <Text style={styles.label}>Geofence buffer (meters)</Text>
+            <Text style={styles.hint}>
+              The web check never requires a tighter radius than this, even if an office&apos;s own radius is
+              smaller — accounts for indoor GPS drift.
+            </Text>
+            <PremiumInput
+              value={bufferMeters}
+              onChangeText={setBufferMeters}
+              placeholder="150"
+              keyboardType="number-pad"
+            />
+
+            <Text style={styles.label}>IPQualityScore API Key</Text>
+            <Text style={styles.hint}>Used to detect VPN/proxy/Tor connections at login. Leave empty to skip this check.</Text>
+            <PremiumInput
+              value={apiKey}
+              onChangeText={setApiKey}
+              placeholder="Enter API key"
+              secureTextEntry
+              autoCapitalize="none"
+            />
+
+            <PremiumButton label="Save" onPress={handleSave} loading={saving} style={styles.saveButton} />
+          </>
+        )}
+      </ScrollView>
+
+      <AppDialog
+        visible={!!dialog}
+        title={dialog?.title ?? ""}
+        message={dialog?.message ?? ""}
+        onDismiss={() => setDialog(null)}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 20, paddingBottom: 48 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  backBtn: {
+    marginBottom: 4,
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heading: { fontSize: 22, fontWeight: "700", color: colors.text, marginTop: 8 },
+  subheading: { fontSize: 14, color: colors.muted, marginTop: 6, marginBottom: 24, lineHeight: 20 },
+  loader: { marginTop: 24 },
+  label: { fontSize: 14, fontWeight: "600", color: colors.text, marginTop: 14, marginBottom: 6 },
+  hint: { fontSize: 12, color: colors.muted, marginBottom: 8, lineHeight: 17 },
+  multiline: { minHeight: 90, textAlignVertical: "top", paddingTop: 12 },
+  saveButton: { marginTop: 20 },
+  chipRow: { flexDirection: "row", gap: 10 },
+  chip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { fontSize: 13, fontWeight: "600", color: colors.text },
+  chipTextSelected: { color: colors.white },
+});

@@ -102,7 +102,7 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
 
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, full_name, role")
+      .select("id, full_name, role, avatar_url")
       .eq("company_id", companyId)
       .order("full_name", { ascending: true });
 

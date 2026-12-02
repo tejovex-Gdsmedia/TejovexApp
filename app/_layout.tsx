@@ -17,7 +17,7 @@ import { WEB_MAX_WIDTH } from "../src/constants/layout";
 let lastNavigatedUserId: string | null = null;
 
 function RootLayoutNav() {
-  const { session, profile, company, loading, signOut } = useAuth();
+  const { session, profile, company, loading, signingUp, signOut } = useAuth();
   const router = useRouter();
 
   // Load the icon font once, up front, so every <Ionicons> instance doesn't
@@ -87,11 +87,11 @@ function RootLayoutNav() {
   // between), this won't re-fire — acceptable; a different user signing in
   // still works, since their id won't match.
   useEffect(() => {
-    if (session && profile && lastNavigatedUserId !== session.user.id) {
+    if (session && profile && !signingUp && lastNavigatedUserId !== session.user.id) {
       lastNavigatedUserId = session.user.id;
       router.replace("/(app)/home");
     }
-  }, [session, profile, router]);
+  }, [session, profile, signingUp, router]);
 
   useEffect(() => {
     syncReminders(useTaskStore.getState().tasks);
@@ -131,11 +131,16 @@ function RootLayoutNav() {
       <View style={styles.webInner}>
         <StatusBar style="auto" />
         <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Protected guard={!session}>
+          {/* This project auto-confirms email, so a session exists the
+              instant signUp() calls auth.signUp() — before create-company/
+              accept-invite have run. Without the `signingUp` override here
+              too, this guard alone would already unmount the sign-up/join
+              screen at that point (see AuthContext.signUp()'s own comment). */}
+          <Stack.Protected guard={!session || signingUp}>
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
 
-          <Stack.Protected guard={!!session}>
+          <Stack.Protected guard={!!session && !signingUp}>
             <Stack.Screen name="(app)" />
           </Stack.Protected>
         </Stack>

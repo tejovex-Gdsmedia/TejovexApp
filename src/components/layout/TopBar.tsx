@@ -7,33 +7,7 @@ import { colors } from "../../constants/colors";
 import TejovexLogo from "../brand/TejovexLogo";
 import { useNotifications } from "../../hooks/useNotifications";
 import NotificationsPanel from "./NotificationsPanel";
-
-function getInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }
-  return fullName.slice(0, 2).toUpperCase();
-}
-
-const AVATAR_COLORS = [
-  colors.accent,       // red
-  colors.primary,      // blue
-  colors.primaryDeep,  // deep blue
-  "#7C3AED",           // violet
-  "#059669",           // emerald
-  "#D97706",           // amber
-  "#DB2777",           // pink
-  "#0891B2",           // cyan
-];
-
-function getAvatarColor(name: string): string {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) & 0xffff;
-  }
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
-}
+import Avatar from "../ui/Avatar";
 
 export default function TopBar() {
   const { profile } = useAuth();
@@ -42,9 +16,6 @@ export default function TopBar() {
   const [notifOpen, setNotifOpen] = useState(false);
 
   if (!profile) return null;
-
-  const initials = getInitials(profile.fullName);
-  const avatarColor = getAvatarColor(profile.fullName);
 
   return (
     <>
@@ -73,12 +44,11 @@ export default function TopBar() {
           </Pressable>
 
           <Pressable
-            style={[styles.avatar, { backgroundColor: avatarColor }]}
             onPress={() => router.push("/(app)/profile")}
             accessibilityRole="button"
             accessibilityLabel={`Account: ${profile.fullName}`}
           >
-            <Text style={styles.avatarText}>{initials}</Text>
+            <Avatar name={profile.fullName} avatarUrl={profile.avatarUrl} size={36} />
           </Pressable>
         </View>
       </View>
@@ -140,18 +110,5 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: 9,
     fontWeight: "700",
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    color: colors.white,
-    fontSize: 13,
-    fontWeight: "700",
-    letterSpacing: 0.5,
   },
 });

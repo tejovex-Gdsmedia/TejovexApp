@@ -8,6 +8,7 @@ import {
   Dispatch,
   SetStateAction,
 } from "react";
+import { Platform } from "react-native";
 import { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import {
@@ -19,6 +20,8 @@ import {
   mapProfile,
 } from "../types/task";
 import { registerPushToken, setupNotifications } from "../utils/notifications";
+import { recordPunch } from "../attendance/api";
+import { enforceWebLoginRestrictions, requestBrowserLocation } from "../attendance/webLoginGuard";
 
 interface AuthContextValue {
   session: Session | null;
@@ -26,6 +29,8 @@ interface AuthContextValue {
   company: Company | null;
   setCompany: Dispatch<SetStateAction<Company | null>>;
   loading: boolean;
+  signingUp: boolean;
+  refreshProfile: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (
     fullName: string,
@@ -46,11 +51,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
+  const [signingUp, setSigningUp] = useState(false);
 
   const loadProfile = useCallback(async (userId: string) => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, full_name, role, phone, company_id")
+      .select("id, full_name, role, phone, company_id, avatar_url")
       .eq("id", userId)
       .single();
 
@@ -154,11 +160,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile]);
 
   const signIn = useCallback(async (email: string, password: string) => {
+    // Web portal only (PRD: office IP allowlist + GPS geofence + VPN
+    // detection, opt-in per company — see webLoginGuard.ts). Mobile is
+    // untouched, and keeps the single signInWithPassword() call below.
+    //
+    // This has to run BEFORE the real signInWithPassword() call, not after:
+    // that call persists the session and fires onAuthStateChange the
+    // instant it succeeds, and the rest of the app (root layout's route
+    // guard) reacts to that immediately — there's no way to hold it back
+    // while an async check runs afterward. Rejecting post-hoc by signing
+    // back out loses the race against that navigation and strands the user
+    // back on /sign-in with no visible error. enforceWebLoginRestrictions()
+    // verifies the password itself via a separate, unpersisted call, so
+    // nothing here is signed in yet when it throws.
+    let webCheckIn: { lat: number | null; lng: number | null } | null = null;
+    if (Platform.OS === "web") {
+      webCheckIn = await enforceWebLoginRestrictions(email, password);
+    }
+
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
     if (error) throw error;
+
+    if (webCheckIn) {
+      // Best-effort auto check-in: a business-rule response (already
+      // checked in today, non-working day, wfh with no office, etc.) is
+      // not a login failure and must never block it.
+      recordPunch({ type: "check_in", lat: webCheckIn.lat, lng: webCheckIn.lng, method: "web" }).catch(() => {});
+    }
   }, []);
 
   const signUp = useCallback(
@@ -171,57 +202,102 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       companyName?: string,
       inviteToken?: string
     ) => {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { full_name: fullName, phone, whatsapp_number: whatsappNumber } },
-      });
-      if (error) throw error;
+      // This project auto-confirms email, so auth.signUp() below persists a
+      // session immediately — and app/_layout.tsx's Stack.Protected switches
+      // from (auth) to (app) the instant a session exists, unmounting the
+      // calling sign-up/join screen, well before create-company/accept-invite
+      // below have had a chance to run or resolve. That both flashes the
+      // DB-default Employee/no-company profile and, if the invite/company
+      // call then fails, means the catch block's error dialog renders on an
+      // already-unmounted screen. `signingUp` tells _layout.tsx to keep
+      // showing (auth) regardless of `session` until this whole function —
+      // including the final loadProfile() refresh — settles, success or
+      // failure. Always cleared in `finally` so it can never get stuck true.
+      setSigningUp(true);
+      try {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { full_name: fullName, phone, whatsapp_number: whatsappNumber } },
+        });
+        if (error) throw error;
 
-      const userId = data.user?.id;
+        const userId = data.user?.id;
 
-      if (userId && companyName) {
-        const { data: result, error: fnError } = await supabase.functions.invoke(
-          "create-company",
-          { body: { company_name: companyName, user_id: userId } }
-        );
-        if (fnError || !result?.ok) {
-          throw new Error(fnError?.message ?? "Could not create your company.");
-        }
-      } else if (userId && inviteToken) {
-        const { data: result, error: fnError } = await supabase.functions.invoke(
-          "accept-invite",
-          { body: { token: inviteToken, user_id: userId } }
-        );
-        if (fnError || !result?.ok) {
-          throw new Error(
-            result?.reason === "invalid_token"
-              ? "This invite link is invalid or has expired."
-              : fnError?.message ?? "Could not accept the invite."
+        if (userId && companyName) {
+          const { data: result, error: fnError } = await supabase.functions.invoke(
+            "create-company",
+            { body: { company_name: companyName, user_id: userId } }
           );
+          if (fnError || !result?.ok) {
+            // Sign back out so a failed signup always lands back on sign-in
+            // instead of leaving a broken, company-less account signed in.
+            await supabase.auth.signOut().catch(() => {});
+            throw new Error(fnError?.message ?? "Could not create your company.");
+          }
+        } else if (userId && inviteToken) {
+          const { data: result, error: fnError } = await supabase.functions.invoke(
+            "accept-invite",
+            { body: { token: inviteToken, user_id: userId } }
+          );
+          if (fnError || !result?.ok) {
+            // Same reasoning as the create-company branch above — don't leave
+            // a signed-in account with the invite's role/company never
+            // actually applied.
+            await supabase.auth.signOut().catch(() => {});
+            throw new Error(
+              result?.reason === "invalid_token"
+                ? "This invite link is invalid or has expired."
+                : fnError?.message ?? "Could not accept the invite."
+            );
+          }
         }
-      }
 
-      // signUp() above may already have fired onAuthStateChange with a
-      // session (loadProfile mid-flight, before the company was assigned
-      // above) — re-fetch now so context reflects the real company_id.
-      if (data.session && userId) {
-        await loadProfile(userId);
-      }
+        // signUp() above may already have fired onAuthStateChange with a
+        // session (loadProfile mid-flight, before the company was assigned
+        // above) — re-fetch now so context reflects the real company_id.
+        if (data.session && userId) {
+          await loadProfile(userId);
+        }
 
-      return { needsEmailConfirmation: !data.session };
+        return { needsEmailConfirmation: !data.session };
+      } finally {
+        setSigningUp(false);
+      }
     },
     [loadProfile]
   );
 
   const signOut = useCallback(async () => {
+    // Auto check-out on explicit logout only (web portal; never on tab/
+    // browser close, since that never calls this). Best-effort: a denied
+    // location or a business-rule rejection must never block signing out.
+    if (Platform.OS === "web") {
+      try {
+        const location = await requestBrowserLocation();
+        await recordPunch({ type: "check_out", lat: location?.lat ?? null, lng: location?.lng ?? null, method: "web" });
+      } catch {
+        // ignored — see above
+      }
+    }
+
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
   }, []);
 
+  // Re-fetches the signed-in user's own profile (and company) from
+  // Supabase. Callers use this after changing something about themselves
+  // elsewhere (e.g. uploading a new avatar from the profile detail screen)
+  // so the TopBar, home screen, etc. pick up the change immediately instead
+  // of waiting for the next sign-in/auth-state event.
+  const refreshProfile = useCallback(async () => {
+    if (!session) return;
+    await loadProfile(session.user.id);
+  }, [session, loadProfile]);
+
   return (
     <AuthContext.Provider
-      value={{ session, profile, company, setCompany, loading, signIn, signUp, signOut }}
+      value={{ session, profile, company, setCompany, loading, signingUp, refreshProfile, signIn, signUp, signOut }}
     >
       {children}
     </AuthContext.Provider>

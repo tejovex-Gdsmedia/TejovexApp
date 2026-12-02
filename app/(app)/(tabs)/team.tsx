@@ -95,6 +95,7 @@ export default function TeamScreen() {
     return {
       id: p.id,
       name: p.fullName,
+      avatarUrl: p.avatarUrl,
       subtitle: activeTask ? `Working on ${activeTask.title}` : "No active tasks",
       status,
     };
@@ -181,7 +182,7 @@ export default function TeamScreen() {
             <Text style={styles.empty}>No employees yet — add one to get started.</Text>
           ) : (
             memberRows.map((row) => (
-              <TeamMemberRow key={row.id} name={row.name} subtitle={row.subtitle} status={row.status} />
+              <TeamMemberRow key={row.id} name={row.name} subtitle={row.subtitle} status={row.status} avatarUrl={row.avatarUrl} />
             ))
           )}
         </View>

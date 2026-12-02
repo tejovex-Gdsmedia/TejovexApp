@@ -30,6 +30,7 @@ export interface Profile {
   fullName: string;
   role: Role;
   phone?: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface Company {
@@ -117,6 +118,7 @@ export interface ProfileRow {
   role: Role;
   phone?: string | null;
   company_id?: string | null;
+  avatar_url?: string | null;
 }
 
 export interface CompanyRow {
@@ -184,7 +186,13 @@ export interface TaskRow {
 // --- Mapping helpers (the only place that converts snake_case -> camelCase) ---
 
 export function mapProfile(row: ProfileRow): Profile {
-  return { id: row.id, fullName: row.full_name, role: row.role, phone: row.phone ?? null };
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    role: row.role,
+    phone: row.phone ?? null,
+    avatarUrl: row.avatar_url ?? null,
+  };
 }
 
 export function mapCompany(row: CompanyRow): Company {

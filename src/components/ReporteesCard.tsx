@@ -5,10 +5,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/colors";
 import { Punch } from "../attendance/types";
 import PremiumInput from "./ui/PremiumInput";
+import Avatar from "./ui/Avatar";
 
 export interface Reportee {
   id: string;
   fullName: string;
+  avatarUrl?: string | null;
 }
 
 interface ReporteesCardProps {
@@ -23,10 +25,6 @@ function statusFor(punch: Punch | undefined): { label: string; color: string } {
   return { label: "Yet to check-in", color: colors.danger };
 }
 
-function initials(name: string): string {
-  return name.trim().charAt(0).toUpperCase() || "?";
-}
-
 function ReporteeRow({ reportee, punch }: { reportee: Reportee; punch: Punch | undefined }) {
   const status = statusFor(punch);
   const router = useRouter();
@@ -37,9 +35,7 @@ function ReporteeRow({ reportee, punch }: { reportee: Reportee; punch: Punch | u
       accessibilityRole="button"
       accessibilityLabel={`View ${reportee.fullName}'s profile`}
     >
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{initials(reportee.fullName)}</Text>
-      </View>
+      <Avatar name={reportee.fullName} avatarUrl={reportee.avatarUrl} size={36} borderRadius={10} />
       <View style={styles.rowText}>
         <Text style={styles.rowName} numberOfLines={1}>{reportee.fullName}</Text>
         <Text style={[styles.rowStatus, { color: status.color }]}>{status.label}</Text>
@@ -128,15 +124,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: 10 },
   emptyText: { color: colors.muted, fontSize: 13 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { color: colors.white, fontWeight: "700", fontSize: 14 },
   rowText: { flex: 1 },
   rowName: { fontSize: 14, fontWeight: "600", color: colors.text },
   rowStatus: { fontSize: 12, fontWeight: "600", marginTop: 1 },
