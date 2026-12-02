@@ -30,10 +30,14 @@ async function readFileBody(uri: string): Promise<Blob | Uint8Array> {
 
 export async function uploadTaskFile(
   file: PickedFile,
-  taskId: string
+  taskId: string,
+  uploaderId: string
 ): Promise<string | null> {
   const ext = file.name.includes(".") ? file.name.split(".").pop()! : "bin";
-  const path = `${taskId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+  // Prefixed with the uploader's own id, matching the "avatars" bucket's
+  // folder-ownership pattern — the storage RLS policies key off this
+  // prefix to let only the uploader (or a manager) write/delete here.
+  const path = `${uploaderId}/${taskId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
   try {
     const body = await readFileBody(file.uri);
@@ -94,11 +98,12 @@ export interface UploadResult {
 
 export async function uploadTaskFiles(
   files: PickedFile[],
-  taskId: string
+  taskId: string,
+  uploaderId: string
 ): Promise<UploadResult[]> {
   const results = await Promise.all(
     files.map(async (file) => {
-      const url = await uploadTaskFile(file, taskId);
+      const url = await uploadTaskFile(file, taskId, uploaderId);
       return url ? { url, file } : null;
     })
   );

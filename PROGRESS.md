@@ -1,6 +1,6 @@
 # PROGRESS.md — TaskManager (Tejovex)
 
-_Last updated: 2026-12-01 (evening)_
+_Last updated: 2026-12-02_
 
 ---
 
@@ -53,6 +53,22 @@ App is functional and in active development. Auth, task management, and the full
 ---
 
 ## Recently completed
+
+### Security audit: fixed 3 auth-bypass/IDOR vulnerabilities (2026-12-02)
+- **Why**: a security audit of the real codebase (not a diff) flagged 3 high/medium-confidence, concretely exploitable issues — all backend trust-boundary gaps, not client-side
+- **Face server had no authentication at all** (`C:\Users\HP\face-server\main.py`): `/enroll`, `/verify`, `/unenroll/{user_id}` took `user_id` straight from the caller with no JWT check, while writing via the service-role key (bypasses RLS). Anyone who could reach the server could overwrite any employee's face embedding — bypassing the HR re-enrollment lock entirely — then pass face verification as that employee. Fixed: added `verify_caller()` (validates the bearer token against Supabase Auth), `/enroll` and `/verify` now require the caller's own id to match `user_id`, `/enroll` also re-checks `face_enroll_access.unlocked` server-side (previously only enforced in the React Native screen), and `/unenroll` requires self or HR. `src/attendance/faceApi.ts` now attaches the signed-in user's session token as `Authorization: Bearer ...` on every call
+- **`send-push`/`send-whatsapp` Edge Functions had no auth check** (unlike `invite-employee`, which already verified the caller): any caller could notify/message any user with fully attacker-controlled content by just supplying a `userId`. Fixed: both now verify the caller's JWT (same pattern as `invite-employee`) and only allow notifying yourself, or — for the two real call sites (task assignment, leave decisions) — a manager/HR notifying someone in their own company
+- **`task-attachments` storage bucket allowed any signed-in user (any company) to overwrite/delete any file**: the INSERT/DELETE `storage.objects` policies only checked `auth.uid() IS NOT NULL`, with no ownership match, despite the DELETE policy being named "Uploader can delete own attachment objects." Fixed in `supabase/migrations/fix_task_attachment_storage_policies.sql`: new uploads use a `${uploaderId}/${taskId}/...` path (changed in `src/utils/storage.ts`'s `uploadTaskFile`/`uploadTaskFiles`, now also used by `taskStore.ts`'s two call sites), and the storage policies key off that prefix (uploader, or a manager/HR, may write/delete). Also fixed the matching `task_attachments` table DELETE policy, which had the same name-vs-behavior mismatch
+- **Not fixed, flagged only**: `is_manager()`/`is_hr()` (used by the new storage/table delete policies above) check role only, not company — a manager in one company could still delete another company's task attachment if they guessed its storage path. This matches an existing, broader pattern already present elsewhere in the schema (not newly introduced here) and wasn't in scope for this pass
+- **SQL**: run `supabase/migrations/fix_task_attachment_storage_policies.sql` in the Supabase SQL Editor
+- **Deploy**: `npx supabase functions deploy send-push send-whatsapp`; restart the face server (`C:\Users\HP\face-server`) to pick up `main.py`'s changes
+- **Not yet verified end-to-end**: `tsc --noEmit` and a Python syntax check both pass, but none of the three fixes have been exercised live (face enroll/verify needs a device camera; the edge functions need a deployed redeploy + real session tokens; the storage policy needs the SQL migration run against the real DB first)
+
+### Committed and pushed everything to GitHub (2026-12-01)
+- **Why**: this entire changeset — today's work plus everything built in prior sessions (multi-tenancy, face recognition, device binding, WhatsApp notifications) — had been sitting uncommitted locally since commit `fb72898`
+- Pushed as one comprehensive commit rather than split per feature: shared files (`src/attendance/api.ts`, `app/(app)/attendance/admin/employees.tsx`, `app/(app)/profile.tsx`, etc.) had already been edited by multiple features in sequence before today, so splitting them after the fact would mean manually untangling already-merged hunks — not worth the risk of a broken intermediate commit for history purists
+- **Pushed**: `tejovex-Gdsmedia/TejovexApp`, `master`, `fb72898..acff91f`
+- **Not yet done**: the profile-picture upload fix (see "Employee profile detail screen" below) was the very last change made before this push — it's included in `acff91f`, but still needs a real end-to-end test
 
 ### Desktop web layout: proper width + branded split-screen auth (2026-12-01)
 - **Why**: the app is mobile-first (Expo Router, bottom tabs, fixed mobile paddings), so on a real desktop browser window it either stretched full-bleed with everything sized for a phone, or (first attempt) got boxed into an artificial phone-width column — neither matched what a real desktop SaaS page should look like. Corrected after feedback: same navigation/screens as mobile, just not stretched/shrunk on a big monitor

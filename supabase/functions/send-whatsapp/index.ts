@@ -2,6 +2,17 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const AUTOMATECHATS_URL = "https://api.automatechats.com/api/templates/external/message/send";
 
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
 // AutomateChats wants the recipient's number as separate countryCode +
 // local-digits fields, but profiles.whatsapp_number is free text (it may or
 // may not already include the country code). Strip non-digits, then strip a
@@ -21,6 +32,32 @@ function splitPhone(raw: string, defaultCountryCode: string): { countryCode: str
 
 Deno.serve(async (req) => {
   try {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return json({ error: "Missing Authorization header." }, 401);
+    }
+
+    // Verify the caller's JWT using the anon client bound to their token —
+    // never trust a client-supplied identity for who is sending this.
+    const callerClient = createClient(SUPABASE_URL, ANON_KEY, {
+      global: { headers: { Authorization: authHeader } },
+    });
+
+    const { data: userData, error: userError } = await callerClient.auth.getUser();
+    if (userError || !userData?.user) {
+      return json({ error: "Invalid or expired session." }, 401);
+    }
+
+    const { data: callerProfile, error: callerProfileError } = await callerClient
+      .from("profiles")
+      .select("role, company_id")
+      .eq("id", userData.user.id)
+      .single();
+
+    if (callerProfileError || !callerProfile) {
+      return json({ error: "Could not resolve caller profile." }, 403);
+    }
+
     const { user_id, template_name, variables } = await req.json() as {
       user_id: string;
       template_name: string;
@@ -28,16 +65,20 @@ Deno.serve(async (req) => {
     };
 
     if (!user_id || !template_name) {
-      return new Response(JSON.stringify({ error: "user_id and template_name are required" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
+      return json({ error: "user_id and template_name are required" }, 400);
     }
 
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
+    const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+
+    // A caller may always message themselves; messaging someone else
+    // requires being a manager/HR of that person's own company (the only
+    // notify-another-user flows in this app: task assignment, leave
+    // decisions — both manager/HR actions).
+    if (user_id !== userData.user.id) {
+      if (callerProfile.role !== "manager" && callerProfile.role !== "hr") {
+        return json({ error: "Not authorized to message this user." }, 403);
+      }
+    }
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
@@ -46,10 +87,11 @@ Deno.serve(async (req) => {
       .single();
 
     if (profileError || !profile?.whatsapp_number) {
-      return new Response(JSON.stringify({ ok: false, reason: "not_configured" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
+      return json({ ok: false, reason: "not_configured" });
+    }
+
+    if (user_id !== userData.user.id && profile.company_id !== callerProfile.company_id) {
+      return json({ error: "Not authorized to message this user." }, 403);
     }
 
     // One company_settings row per company (add_multi_tenancy.sql) — must
@@ -65,10 +107,7 @@ Deno.serve(async (req) => {
     const templateId = (settings?.template_ids as Record<string, string> | null)?.[template_name];
 
     if (settingsError || !settings?.whatsapp_api_key || !templateId) {
-      return new Response(JSON.stringify({ ok: false, reason: "not_configured" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
+      return json({ ok: false, reason: "not_configured" });
     }
 
     const { countryCode, recipientPhoneNumber } = splitPhone(
@@ -96,14 +135,8 @@ Deno.serve(async (req) => {
 
     // Echo back what was actually sent — handy while diagnosing
     // AutomateChats rejections (e.g. a mis-derived phone number).
-    return new Response(JSON.stringify({ ok: res.ok, result, sent: body }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+    return json({ ok: res.ok, result, sent: body });
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return json({ error: String(err) }, 500);
   }
 });

@@ -172,7 +172,7 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
 
     // Upload attachments added during task creation
     if (input.attachments && input.attachments.length > 0) {
-      const uploads = await uploadTaskFiles(input.attachments, taskId);
+      const uploads = await uploadTaskFiles(input.attachments, taskId, userId);
       await insertAttachmentRecords(uploads, taskId, null, userId, companyId);
     }
 
@@ -457,7 +457,7 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
 
     // Upload attachments and link to task (and comment if present)
     if (attachments.length > 0 && companyId) {
-      const uploads = await uploadTaskFiles(attachments, taskId);
+      const uploads = await uploadTaskFiles(attachments, taskId, userId);
       await insertAttachmentRecords(uploads, taskId, commentId, userId, companyId);
     }
 
