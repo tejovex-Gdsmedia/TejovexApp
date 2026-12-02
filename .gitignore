@@ -40,3 +40,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# face-server (Python)
+face-server/venv/
+face-server/__pycache__/
+face-server/models/

@@ -37,6 +37,7 @@ src/
   store/               taskStore.ts (Zustand)
   lib/                 supabase.ts
 supabase/              schema.sql, attendance.sql, functions/
+face-server/           FastAPI face-recognition server (main.py) — separate Python process, see face-server/README.md
 ```
 
 ## Run / build / deploy
