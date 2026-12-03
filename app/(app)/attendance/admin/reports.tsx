@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isWeb } from "../../../../src/constants/layout";
+import FilterSelect from "../../../../src/components/ui/FilterSelect";
+import StatusTabs from "../../../../src/components/StatusTabs";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import DatePicker from "../../../../src/components/ui/DatePicker";
 import { File, Paths } from "expo-file-system";
@@ -7,7 +10,7 @@ import { colors } from "../../../../src/constants/colors";
 import Screen from "../../../../src/components/layout/Screen";
 import PremiumButton from "../../../../src/components/ui/PremiumButton";
 import { EmptyState, ErrorState } from "../../../../src/attendance/components/StateViews";
-import { DAY_STATUS_LABELS, DayStatus, dayStatus } from "../../../../src/attendance/rules";
+import { datesBetween, DAY_STATUS_LABELS, DayStatus, dayStatus, firstWorkDate, istDate } from "../../../../src/attendance/rules";
 import {
   fetchApprovedLeaveInRange,
   fetchCalendarDaysInRange,
@@ -21,10 +24,6 @@ import AppDialog from "../../../../src/components/ui/AppDialog";
 
 type ReportView = "daily" | "monthly";
 
-function toDateString(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 function addDays(date: Date, days: number): Date {
   const d = new Date(date);
   d.setDate(d.getDate() + days);
@@ -35,7 +34,8 @@ interface DailyRow {
   date: string;
   employeeName: string;
   status: DayStatus;
-  punch: Punch;
+  /** Null on days with no check-in. */
+  punch: Punch | null;
 }
 
 export default function ReportsScreen() {
@@ -66,12 +66,11 @@ export default function ReportsScreen() {
     loadEmployees().catch(() => setEmployeesError(true));
   }, [loadEmployees]);
 
-  const employeeById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
-
   const loadPreview = useCallback(async () => {
+    if (employees.length === 0) return;
     try {
-      const fromStr = toDateString(from);
-      const toStr = toDateString(to);
+      const fromStr = istDate(from);
+      const toStr = istDate(to);
 
       const [punches, calendarDays, leaves, shifts] = await Promise.all([
         fetchPunchesInRange(fromStr, toStr, selectedEmployeeId ?? undefined),
@@ -85,30 +84,44 @@ export default function ReportsScreen() {
       const isOnLeave = (userId: string, date: string) =>
         leaves.some((l) => l.user_id === userId && date >= l.from_date && date <= l.to_date);
 
-      const rows: DailyRow[] = punches.map((p) => {
-        const employee = employeeById.get(p.userId);
-        const shift = employee?.shiftId ? shiftById.get(employee.shiftId) ?? null : null;
-        return {
-          date: p.punchDate,
-          employeeName: employee?.fullName ?? p.userId,
-          status: dayStatus({
-            date: p.punchDate,
-            isHoliday: calendarByDate.has(p.punchDate),
-            isOnApprovedLeave: isOnLeave(p.userId, p.punchDate),
-            shift,
-            checkInAt: p.checkInAt,
-            checkOutAt: p.checkOutAt,
-          }),
-          punch: p,
-        };
-      });
+      const punchByKey = new Map(punches.map((p) => [`${p.userId} ${p.punchDate}`, p]));
+      const people = selectedEmployeeId ? employees.filter((e) => e.id === selectedEmployeeId) : employees;
+      const today = istDate();
+
+      const rows: DailyRow[] = [];
+      for (const date of datesBetween(fromStr, toStr < today ? toStr : today)) {
+        const isHoliday = calendarByDate.has(date);
+        for (const person of people) {
+          const punch = punchByKey.get(`${person.id} ${date}`) ?? null;
+          const onLeave = isOnLeave(person.id, date);
+          if (!punch) {
+            const start = firstWorkDate(person.dateOfJoining, person.createdAt);
+            // Today isn't an absence until the day is over.
+            const notDue = isHoliday || !person.isActive || (start !== null && date < start) || (date === today && !onLeave);
+            if (notDue) continue;
+          }
+          rows.push({
+            date,
+            employeeName: person.fullName,
+            status: dayStatus({
+              date,
+              isHoliday,
+              isOnApprovedLeave: onLeave,
+              shift: person.shiftId ? shiftById.get(person.shiftId) ?? null : null,
+              checkInAt: punch?.checkInAt ?? null,
+              checkOutAt: punch?.checkOutAt ?? null,
+            }),
+            punch,
+          });
+        }
+      }
 
       setDailyRows(rows);
       setPreviewError(false);
     } finally {
       setLoadingPreview(false);
     }
-  }, [from, to, selectedEmployeeId, employeeById]);
+  }, [from, to, selectedEmployeeId, employees]);
 
   useEffect(() => {
     loadPreview().catch(() => setPreviewError(true));
@@ -129,13 +142,13 @@ export default function ReportsScreen() {
   const generateCsv = async () => {
     setGenerating(true);
     try {
-      const fromStr = toDateString(from);
-      const toStr = toDateString(to);
+      const fromStr = istDate(from);
+      const toStr = istDate(to);
 
       const rows = ["Date,Employee,Status,Check In,Check Out,Worked Hours,Work Mode"];
       dailyRows.forEach(({ date, employeeName, status, punch }) => {
         const workedHours =
-          punch.checkInAt && punch.checkOutAt
+          punch?.checkInAt && punch.checkOutAt
             ? ((new Date(punch.checkOutAt).getTime() - new Date(punch.checkInAt).getTime()) / 3_600_000).toFixed(2)
             : "";
 
@@ -144,17 +157,29 @@ export default function ReportsScreen() {
             date,
             employeeName,
             DAY_STATUS_LABELS[status],
-            punch.checkInAt ? new Date(punch.checkInAt).toLocaleTimeString() : "",
-            punch.checkOutAt ? new Date(punch.checkOutAt).toLocaleTimeString() : "",
+            punch?.checkInAt ? new Date(punch.checkInAt).toLocaleTimeString() : "",
+            punch?.checkOutAt ? new Date(punch.checkOutAt).toLocaleTimeString() : "",
             workedHours,
-            punch.workMode,
+            punch?.workMode ?? "",
           ]
             .map((v) => `"${String(v).replace(/"/g, '""')}"`)
             .join(",")
         );
       });
 
-      const file = new File(Paths.cache, `attendance-report-${fromStr}-to-${toStr}.csv`);
+      const fileName = `attendance-report-${fromStr}-to-${toStr}.csv`;
+      if (isWeb) {
+        // expo-file-system can't write files in a browser.
+        const url = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        link.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      const file = new File(Paths.cache, fileName);
       file.create({ overwrite: true });
       await file.write(rows.join("\n"));
 
@@ -175,84 +200,81 @@ export default function ReportsScreen() {
   return (
     <Screen edges={["bottom"]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.label}>Date range</Text>
-        <View style={styles.rangeRow}>
-          <Pressable style={[styles.dateChip, styles.half]} onPress={() => setPickerTarget("from")}>
-            <Text style={styles.dateChipText}>From {toDateString(from)}</Text>
-          </Pressable>
-          <Pressable style={[styles.dateChip, styles.half]} onPress={() => setPickerTarget("to")}>
-            <Text style={styles.dateChipText}>To {toDateString(to)}</Text>
-          </Pressable>
-        </View>
-        {pickerTarget && (
-          <DatePicker
-            value={pickerTarget === "from" ? from : to}
-            mode="date"
-            onChange={(_e, selected) => {
-              setPickerTarget(null);
-              if (!selected) return;
-              if (pickerTarget === "from") setFrom(selected);
-              else setTo(selected);
-            }}
-          />
-        )}
-
-        <Text style={styles.label}>Employee</Text>
-        {employeesError ? (
-          <ErrorState message="Could not load employees." onRetry={loadEmployees} />
-        ) : (
-          <View style={styles.chipRow}>
-            <Pressable
-              onPress={() => setSelectedEmployeeId(null)}
-              style={[styles.chip, selectedEmployeeId === null && styles.chipSelected]}
-            >
-              <Text style={[styles.chipText, selectedEmployeeId === null && styles.chipTextSelected]}>All</Text>
-            </Pressable>
-            {employees.map((e) => (
-              <Pressable
-                key={e.id}
-                onPress={() => setSelectedEmployeeId(e.id)}
-                style={[styles.chip, selectedEmployeeId === e.id && styles.chipSelected]}
-              >
-                <Text style={[styles.chipText, selectedEmployeeId === e.id && styles.chipTextSelected]}>{e.fullName}</Text>
+        <View style={styles.filters}>
+          {isWeb ? (
+            <View style={styles.dates}>
+              <View style={styles.dateField}>
+                <DatePicker value={from} mode="date" onChange={(_e, selected) => selected && setFrom(selected)} />
+              </View>
+              <Text style={styles.previewStatus}>to</Text>
+              <View style={styles.dateField}>
+                <DatePicker value={to} mode="date" onChange={(_e, selected) => selected && setTo(selected)} />
+              </View>
+            </View>
+          ) : (
+            <View style={styles.rangeRow}>
+              <Pressable style={[styles.dateChip, styles.half]} onPress={() => setPickerTarget("from")}>
+                <Text style={styles.dateChipText}>From {istDate(from)}</Text>
               </Pressable>
-            ))}
-          </View>
-        )}
-
-        <Text style={styles.label}>View</Text>
-        <View style={styles.chipRow}>
-          {(["daily", "monthly"] as ReportView[]).map((v) => (
-            <Pressable key={v} onPress={() => setView(v)} style={[styles.chip, view === v && styles.chipSelected]}>
-              <Text style={[styles.chipText, view === v && styles.chipTextSelected]}>{v === "daily" ? "Daily" : "Monthly"}</Text>
-            </Pressable>
-          ))}
+              <Pressable style={[styles.dateChip, styles.half]} onPress={() => setPickerTarget("to")}>
+                <Text style={styles.dateChipText}>To {istDate(to)}</Text>
+              </Pressable>
+            </View>
+          )}
+          {pickerTarget && (
+            <DatePicker
+              value={pickerTarget === "from" ? from : to}
+              mode="date"
+              onChange={(_e, selected) => {
+                setPickerTarget(null);
+                if (!selected) return;
+                if (pickerTarget === "from") setFrom(selected);
+                else setTo(selected);
+              }}
+            />
+          )}
+          <FilterSelect
+            label="Employee"
+            value={selectedEmployeeId}
+            options={[{ value: null, label: "All employees" }, ...employees.map((e) => ({ value: e.id, label: e.fullName }))]}
+            onChange={setSelectedEmployeeId}
+          />
         </View>
+        {employeesError && <ErrorState message="Could not load employees." onRetry={loadEmployees} />}
 
-        {loadingPreview ? (
+        <StatusTabs
+          tabs={[
+            { key: "daily", label: "Daily" },
+            { key: "monthly", label: "Monthly" },
+          ]}
+          active={view}
+          onChange={setView}
+        />
+
+        {employeesError ? null : loadingPreview ? (
           <ActivityIndicator color={colors.primary} style={styles.spinner} />
         ) : previewError ? (
           <ErrorState message="Could not load the report preview." onRetry={() => loadPreview().catch(() => setPreviewError(true))} />
         ) : dailyRows.length === 0 ? (
-          <EmptyState icon="bar-chart-outline" message="No punches in this range." />
+          <EmptyState icon="bar-chart-outline" message="No attendance in this range." />
         ) : view === "daily" ? (
-          dailyRows.map((row, i) => (
+          <View style={styles.table}>{dailyRows.map((row, i) => (
             <View key={`${row.date}-${row.employeeName}-${i}`} style={styles.previewRow}>
               <Text style={styles.previewText}>
                 {row.date} · {row.employeeName}
               </Text>
               <Text style={styles.previewStatus}>{DAY_STATUS_LABELS[row.status]}</Text>
             </View>
-          ))
+          ))}</View>
         ) : (
-          monthlyRows.map(([employeeName, counts]) => (
+          <View style={styles.table}>{monthlyRows.map(([employeeName, counts]) => (
             <View key={employeeName} style={styles.previewRow}>
               <Text style={styles.previewText}>{employeeName}</Text>
               <Text style={styles.previewStatus}>
                 P{counts.present} L{counts.late} H{counts.half_day} A{counts.absent} OL{counts.on_leave} MC{counts.missing_checkout}
               </Text>
             </View>
-          ))
+          ))}</View>
         )}
 
         <Text style={styles.hint}>
@@ -278,29 +300,28 @@ export default function ReportsScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 60 },
-  label: { fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 16, marginBottom: 8 },
+  content: { padding: isWeb ? 24 : 16, paddingBottom: 60 },
   rangeRow: { flexDirection: "row", gap: 10 },
   half: { flex: 1 },
-  dateChip: { backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  dateChip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 12 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
-  chipRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  chip: { backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  chipSelected: { backgroundColor: colors.primary },
-  chipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
-  chipTextSelected: { color: colors.white },
   spinner: { marginTop: 20 },
   previewRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: colors.card,
-    borderRadius: 20,
-    padding: 12,
-    marginTop: 8,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    marginTop: -1,
   },
+  table: { marginTop: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, overflow: "hidden" },
+  filters: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 12 },
+  dates: { flexDirection: "row", alignItems: "center", gap: 8 },
+  dateField: { width: 160 },
   previewText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   previewStatus: { color: colors.muted, fontSize: 12 },
   hint: { color: colors.muted, fontSize: 12, marginTop: 20, lineHeight: 18 },
-  exportButton: { marginTop: 20 },
+  exportButton: { marginTop: 20, alignSelf: isWeb ? "flex-start" : "auto" },
 });

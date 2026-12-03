@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { webData } from "../../../../src/web/globalStyles";
 import { ActivityIndicator, FlatList, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Location from "expo-location";
 import { colors } from "../../../../src/constants/colors";
@@ -153,7 +154,7 @@ export default function OfficesScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <View style={styles.card}>
+          <View style={styles.card} {...webData({ row: "" })}>
             <Pressable onPress={() => openEditForm(item)} style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>{item.name}</Text>
               <Text style={styles.cardSubtitle}>Radius {item.radiusMeters}m</Text>
@@ -188,13 +189,13 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   list: { padding: 20, paddingBottom: 60 },
   headerRow: { marginBottom: 16 },
-  linkText: { color: colors.primary, fontWeight: "700" },
-  form: { backgroundColor: colors.card, borderRadius: 20, padding: 16, marginTop: 10 },
+  linkText: { color: colors.primary, fontWeight: "600" },
+  form: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginTop: 10 },
   input: { marginBottom: 10 },
   coordsRow: { flexDirection: "row", gap: 10 },
   half: { flex: 1 },
-  card: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", backgroundColor: colors.card, borderRadius: 20, padding: 14, marginBottom: 10 },
-  cardTitle: { fontWeight: "700", color: colors.text },
+  card: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
+  cardTitle: { fontWeight: "600", color: colors.text },
   cardSubtitle: { color: colors.muted, fontSize: 13, marginTop: 4 },
   mapLink: { color: colors.primary, fontSize: 12, marginTop: 6, fontWeight: "600" },
   deleteText: { color: colors.danger, fontWeight: "600" },

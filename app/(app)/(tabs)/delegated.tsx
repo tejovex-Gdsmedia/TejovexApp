@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { View, Text, StyleSheet, FlatList } from "react-native";
-import { Redirect, useRouter } from "expo-router";
+import { Redirect } from "expo-router";
 import { useAuth } from "../../../src/context/AuthContext";
 import { useTaskStore } from "../../../src/store/taskStore";
-import TaskCard from "../../../src/components/TaskCard";
+import TaskList from "../../../src/components/TaskList";
 import StatusTabs, { TaskTabKey } from "../../../src/components/StatusTabs";
-import { colors } from "../../../src/constants/colors";
 import { dueState } from "../../../src/types/task";
 import Screen from "../../../src/components/layout/Screen";
 
 export default function DelegatedScreen() {
-  const router = useRouter();
   const { profile } = useAuth();
   const tasks = useTaskStore((s) => s.tasks);
   const loading = useTaskStore((s) => s.loading);
@@ -48,42 +45,27 @@ export default function DelegatedScreen() {
 
   return (
     <Screen watermark>
-      <View style={styles.container}>
-      <StatusTabs
-        tabs={[
-          { key: "overdue", label: "Overdue", count: counts.overdue },
-          { key: "pending", label: "Pending", count: counts.pending },
-          { key: "in_progress", label: "In Progress", count: counts.in_progress },
-          { key: "complete", label: "Complete", count: counts.complete },
-        ]}
-        active={activeTab}
-        onChange={setActiveTab}
-      />
-
-      <FlatList
-        data={tabbed}
-        keyExtractor={(t) => t.id}
-        contentContainerStyle={styles.list}
-        refreshing={loading}
-        onRefresh={fetchTasks}
-        ListEmptyComponent={<Text style={styles.empty}>No delegated tasks yet</Text>}
-        renderItem={({ item }) => (
-          <TaskCard
-            task={item}
-            showAssignee
-            canChangeStatus
-            onPress={() => router.push(`/task/${item.id}`)}
-            onSetStatus={(status) => setStatus(item.id, status)}
+      <TaskList
+        tasks={tabbed}
+        header={
+          <StatusTabs
+            tabs={[
+              { key: "overdue", label: "Overdue", count: counts.overdue },
+              { key: "pending", label: "Pending", count: counts.pending },
+              { key: "in_progress", label: "In progress", count: counts.in_progress },
+              { key: "complete", label: "Complete", count: counts.complete },
+            ]}
+            active={activeTab}
+            onChange={setActiveTab}
           />
-        )}
+        }
+        emptyText="Nothing here. Tasks you create for others will show up in this list."
+        loading={loading}
+        onRefresh={fetchTasks}
+        onSetStatus={setStatus}
+        showAssignee
+        canChangeStatus={() => true}
       />
-      </View>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "transparent" },
-  list: { padding: 16, paddingBottom: 120 },
-  empty: { textAlign: "center", color: colors.muted, marginTop: 40, fontSize: 15 },
-});

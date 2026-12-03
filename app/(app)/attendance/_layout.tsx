@@ -1,10 +1,11 @@
 import { Stack } from "expo-router";
+import { isWeb } from "../../../src/constants/layout";
 import AttendanceConsentGate from "../../../src/attendance/AttendanceConsentGate";
 
 export default function AttendanceStackLayout() {
   return (
     <AttendanceConsentGate>
-      <Stack screenOptions={{ headerShown: true }}>
+      <Stack screenOptions={{ headerShown: !isWeb }}>
         <Stack.Screen name="index" options={{ title: "Attendance" }} />
         <Stack.Screen name="check-in" options={{ title: "Check In" }} />
         <Stack.Screen name="check-out" options={{ title: "Check Out" }} />

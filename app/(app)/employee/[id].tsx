@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { isWeb } from "../../../src/constants/layout";
 import { ActivityIndicator, NativeModules, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -20,11 +21,13 @@ import {
   fetchPunchHistory,
   updateEmployeeWorkInfo,
   updatePersonalDetails,
+  resetEmployeeLogin,
   upsertIdentityDocs,
 } from "../../../src/attendance/api";
 import { istDate } from "../../../src/attendance/rules";
 import { Employee, EmploymentType, Gender, IdentityDocs, LeaveBalance, LeaveRequest, LeaveType, MaritalStatus, Punch } from "../../../src/attendance/types";
 import { EmptyState, ErrorState } from "../../../src/attendance/components/StateViews";
+import { goBack } from "../../../src/navigation/goBack";
 
 const hasImagePicker = Platform.OS !== "web" && NativeModules["ExponentImagePicker"] != null;
 
@@ -42,7 +45,7 @@ function webPickImage(onPick: (uri: string, name: string, mimeType: string) => v
 }
 
 const AVATAR_COLORS = [
-  colors.accent, colors.primary, colors.primaryDeep, "#7C3AED", "#059669", "#D97706", "#DB2777", "#0891B2",
+  colors.accent, colors.primary, colors.primaryDeep, colors.success, colors.warning, colors.muted,
 ];
 
 function getInitials(fullName: string): string {
@@ -88,7 +91,7 @@ function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap;
 export default function EmployeeProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { profile, refreshProfile } = useAuth();
+  const { profile, company, refreshProfile } = useAuth();
 
   const isSelf = profile?.id === id;
   const isHr = profile?.role === "hr";
@@ -104,7 +107,10 @@ export default function EmployeeProfileScreen() {
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
   const [punches, setPunches] = useState<Punch[]>([]);
   const [tab, setTab] = useState<Tab>("profile");
-  const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null);
+  const [dialog, setDialog] = useState<{
+    title: string; message: string; copyText?: string; confirmText?: string; onConfirm?: () => void;
+  } | null>(null);
+  const [resetting, setResetting] = useState(false);
 
   const canSeeIdentity = isSelf || isHr;
 
@@ -141,6 +147,28 @@ export default function EmployeeProfileScreen() {
       load();
     }, [load])
   );
+
+  // Same rule as the reset-employee-login function, which enforces it.
+  const canResetLogin =
+    !isSelf && (isHr || company?.ownerId === profile?.id || (isAdmin && employee?.role === "employee"));
+
+  const resetLogin = async () => {
+    if (!id) return;
+    setResetting(true);
+    try {
+      const login = await resetEmployeeLogin(id);
+      const text = `Email: ${login.email}\nPassword: ${login.password}`;
+      setDialog({
+        title: "New login",
+        message: `${text}\n\n${login.emailed ? "It was also emailed to them." : "It wasn't emailed, so share it with them now."}`,
+        copyText: text,
+      });
+    } catch (err) {
+      setDialog({ title: "Could not reset login", message: err instanceof Error ? err.message : "Please try again." });
+    } finally {
+      setResetting(false);
+    }
+  };
 
   // --- Work info edit ---
   const [editingWork, setEditingWork] = useState(false);
@@ -302,7 +330,7 @@ export default function EmployeeProfileScreen() {
   if (!allowed) {
     return (
       <Screen>
-        <ErrorState message="You don't have permission to view this profile." onRetry={() => router.back()} />
+        <ErrorState message="You don't have permission to view this profile." onRetry={() => goBack("/(app)/home")} />
       </Screen>
     );
   }
@@ -325,7 +353,7 @@ export default function EmployeeProfileScreen() {
     );
   }
 
-  const roleName = employee.role.charAt(0).toUpperCase() + employee.role.slice(1);
+  const roleName = employee.role === "hr" ? "HR" : employee.role.charAt(0).toUpperCase() + employee.role.slice(1);
   const employmentLabel = employee.employmentType
     ? employee.employmentType.charAt(0).toUpperCase() + employee.employmentType.slice(1)
     : "Not set";
@@ -333,9 +361,11 @@ export default function EmployeeProfileScreen() {
   return (
     <Screen edges={["bottom"]}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        <Pressable style={styles.backBtn} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back">
+        {isWeb ? null : (
+        <Pressable style={styles.backBtn} onPress={() => goBack("/(app)/home")} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
+        )}
 
         <View style={styles.avatarSection}>
           <View style={styles.avatarWrap}>
@@ -377,6 +407,23 @@ export default function EmployeeProfileScreen() {
             </Pressable>
           )}
         </View>
+
+        {canResetLogin ? (
+          <PremiumButton
+            label="Reset login"
+            variant="outline"
+            loading={resetting}
+            onPress={() =>
+              setDialog({
+                title: "Reset login",
+                message: `${employee.fullName}'s current password will stop working. You'll get a temporary one to share.`,
+                confirmText: "Reset login",
+                onConfirm: resetLogin,
+              })
+            }
+            style={styles.resetLogin}
+          />
+        ) : null}
 
         <View style={styles.tabRow}>
           {(["profile", "attendance", "leave"] as Tab[]).map((t) => (
@@ -628,7 +675,15 @@ export default function EmployeeProfileScreen() {
         )}
       </ScrollView>
 
-      <AppDialog visible={!!dialog} title={dialog?.title ?? ""} message={dialog?.message ?? ""} onDismiss={() => setDialog(null)} />
+      <AppDialog
+        visible={!!dialog}
+        title={dialog?.title ?? ""}
+        message={dialog?.message ?? ""}
+        copyText={dialog?.copyText}
+        confirmText={dialog?.confirmText}
+        onConfirm={dialog?.onConfirm}
+        onDismiss={() => setDialog(null)}
+      />
     </Screen>
   );
 }
@@ -640,6 +695,7 @@ function statusColor(status: string): string {
 }
 
 const styles = StyleSheet.create({
+  resetLogin: { alignSelf: "center", marginBottom: 20 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   container: { paddingHorizontal: 20, paddingBottom: 48 },
   backBtn: { marginTop: 8, marginBottom: 4, width: 40, height: 40, alignItems: "center", justifyContent: "center" },
@@ -647,37 +703,38 @@ const styles = StyleSheet.create({
   avatarWrap: { marginBottom: 14 },
   avatar: {
     width: 88, height: 88, borderRadius: 44, alignItems: "center", justifyContent: "center", overflow: "hidden",
-    shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4,
+    shadowColor: colors.primaryDeep, shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4,
   },
   avatarOverlay: {
-    backgroundColor: "rgba(0,0,0,0.35)", alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.scrim, alignItems: "center", justifyContent: "center",
   },
   avatarEditBtn: {
     position: "absolute", bottom: 0, right: 0, width: 30, height: 30, borderRadius: 15,
     backgroundColor: colors.primary, alignItems: "center", justifyContent: "center",
     borderWidth: 2, borderColor: colors.card,
   },
-  name: { fontSize: 22, fontWeight: "700", color: colors.text, marginBottom: 8 },
+  name: { fontSize: 22, fontWeight: "600", color: colors.text, marginBottom: 8 },
   roleBadge: { backgroundColor: colors.backgroundAlt, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 5 },
   roleText: { fontSize: 13, fontWeight: "600", color: colors.primary },
-  managerRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16, backgroundColor: colors.backgroundAlt, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
+  managerRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16, backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
   managerLabel: { fontSize: 12, color: colors.muted, fontWeight: "600" },
   managerAvatar: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
-  managerAvatarText: { color: colors.white, fontSize: 10, fontWeight: "700" },
-  managerName: { fontSize: 13, fontWeight: "700", color: colors.text },
+  managerAvatarText: { color: colors.white, fontSize: 10, fontWeight: "600" },
+  managerName: { fontSize: 13, fontWeight: "600", color: colors.text },
 
-  tabRow: { flexDirection: "row", backgroundColor: colors.backgroundAlt, borderRadius: 16, padding: 4, marginBottom: 20 },
-  tab: { flex: 1, paddingVertical: 10, minHeight: 40, justifyContent: "center", borderRadius: 12, alignItems: "center" },
+  tabRow: { flexDirection: "row", backgroundColor: colors.backgroundAlt, borderRadius: 8, padding: 4, marginBottom: 20 },
+  tab: { flex: 1, paddingVertical: 10, minHeight: 40, justifyContent: "center", borderRadius: 8, alignItems: "center" },
   tabActive: { backgroundColor: colors.primary },
   tabText: { fontSize: 13, fontWeight: "600", color: colors.muted },
   tabTextActive: { color: colors.white },
 
   card: {
-    backgroundColor: colors.card, borderRadius: 20, padding: 20, marginBottom: 20,
-    shadowColor: colors.primaryDeep, shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2,
+    backgroundColor: colors.card, borderRadius: 12, padding: 20, marginBottom: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
-  cardTitle: { fontSize: 13, fontWeight: "700", color: colors.muted, textTransform: "uppercase", letterSpacing: 0.8 },
+  cardTitle: { fontSize: 13, fontWeight: "600", color: colors.muted,  letterSpacing: 0.8 },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 12 },
 
   infoRow: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
@@ -692,7 +749,7 @@ const styles = StyleSheet.create({
   input: { marginBottom: 2 },
   textArea: { minHeight: 80, textAlignVertical: "top", paddingTop: 14 },
   chipRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  chip: { backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  chip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   chipSelected: { backgroundColor: colors.primary },
   chipText: { color: colors.text, fontWeight: "600", fontSize: 12 },
   chipTextSelected: { color: colors.white },
@@ -711,5 +768,5 @@ const styles = StyleSheet.create({
   leaveRowText: { flex: 1 },
   leaveType: { fontSize: 14, fontWeight: "600", color: colors.text },
   leaveDates: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  leaveStatus: { fontSize: 12, fontWeight: "700", textTransform: "capitalize" },
+  leaveStatus: { fontSize: 12, fontWeight: "600", textTransform: "capitalize" },
 });

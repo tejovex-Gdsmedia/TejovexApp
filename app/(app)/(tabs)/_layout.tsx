@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../../src/context/AuthContext";
 import { colors } from "../../../src/constants/colors";
+import { isWeb } from "../../../src/constants/layout";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -19,13 +20,16 @@ export default function AppTabsLayout() {
 
   return (
     <Tabs
+      // The browser's Back button should retrace pages, not jump to the first tab.
+      backBehavior={isWeb ? "fullHistory" : "firstRoute"}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
         tabBarShowLabel: true,
         tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
-        tabBarStyle: {
+        // On web, AppShell provides the navigation for every screen.
+        tabBarStyle: isWeb ? { display: "none" } : {
           position: "absolute",
           left: 16,
           right: 16,

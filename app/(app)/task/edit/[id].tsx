@@ -1,13 +1,13 @@
 import { View, Text, StyleSheet } from "react-native";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../../../../src/context/AuthContext";
 import { useTaskStore } from "../../../../src/store/taskStore";
 import TaskForm from "../../../../src/components/TaskForm";
 import { colors } from "../../../../src/constants/colors";
+import { goBack } from "../../../../src/navigation/goBack";
 
 export default function EditTaskScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
   const { profile } = useAuth();
   const task = useTaskStore((s) => s.tasks.find((t) => t.id === id));
   const updateTask = useTaskStore((s) => s.updateTask);
@@ -44,8 +44,9 @@ export default function EditTaskScreen() {
         })),
       }}
       onSubmit={async (values) => {
-        await updateTask(task.id, values);
-        router.back();
+        const saved = await updateTask(task.id, values);
+        if (saved) goBack("/(app)/(tabs)/my-tasks");
+        return saved;
       }}
     />
   );

@@ -1,7 +1,9 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { colors } from "../constants/colors";
-import { CalendarDay, Punch, Shift } from "../attendance/types";
+import { CalendarDay, LeaveRequest, Punch, Shift } from "../attendance/types";
 import { istDate, workedMinutes } from "../attendance/rules";
+import { webData } from "../web/globalStyles";
+import { shiftMinutes } from "./PunchPanel";
 
 interface WorkScheduleCardProps {
   /** The 7 "YYYY-MM-DD" dates of the week to show, Sunday first. */
@@ -9,6 +11,9 @@ interface WorkScheduleCardProps {
   shift: Shift | null;
   punches: Punch[];
   calendarDays: CalendarDay[];
+  /** Approved leave only. */
+  leaves: LeaveRequest[];
+  joinedOn?: string | null;
   loading: boolean;
 }
 
@@ -23,23 +28,20 @@ function dayNumber(dateStr: string): string {
 
 function formatHours(minutes: number): string {
   const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  return `${h}:${String(m).padStart(2, "0")} Hrs`;
+  const m = Math.floor(minutes % 60);
+  return `${h}h ${String(m).padStart(2, "0")}m`;
 }
 
-export default function WorkScheduleCard({ weekDates, shift, punches, calendarDays, loading }: WorkScheduleCardProps) {
+export default function WorkScheduleCard({ weekDates, shift, punches, calendarDays, leaves, joinedOn, loading }: WorkScheduleCardProps) {
   const today = istDate();
+  const compact = useWindowDimensions().width < 640;
+  const fullDay = shiftMinutes(shift) || 8 * 60;
   const punchByDate = new Map(punches.map((p) => [p.punchDate, p]));
   const calendarByDate = new Map(calendarDays.map((c) => [c.date, c]));
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Work Schedule</Text>
-      {shift && (
-        <Text style={styles.shiftLine}>
-          {shift.name} · {shift.startTime} - {shift.endTime}
-        </Text>
-      )}
+      <Text style={styles.title}>This week</Text>
 
       {loading ? (
         <Text style={styles.emptyText}>Loading...</Text>
@@ -56,12 +58,14 @@ export default function WorkScheduleCard({ weekDates, shift, punches, calendarDa
             let statusLabel: string | null = null;
             let statusColor = colors.muted;
             if (calendarDay) {
-              statusLabel = calendarDay.kind === "weekend" ? "Weekend" : "Holiday";
-              statusColor = colors.status.in_progress;
+              statusLabel = calendarDay.kind === "weekend" ? (compact ? "Off" : "Weekend") : "Holiday";
+              statusColor = colors.muted;
             } else if (minutes !== null) {
               statusLabel = formatHours(minutes);
-              statusColor = colors.status.complete;
-            } else if (date < today) {
+              statusColor = colors.text;
+            } else if (leaves.some((l) => date >= l.fromDate && date <= l.toDate)) {
+              statusLabel = "Leave";
+            } else if (date < today && (!joinedOn || date >= joinedOn)) {
               statusLabel = "Absent";
               statusColor = colors.danger;
             }
@@ -70,11 +74,14 @@ export default function WorkScheduleCard({ weekDates, shift, punches, calendarDa
               <View key={date} style={[styles.dayCol, isToday && styles.dayColToday]}>
                 <Text style={[styles.weekday, isToday && styles.weekdayToday]}>{weekdayShort(date)}</Text>
                 <Text style={[styles.dayNum, isToday && styles.dayNumToday]}>{dayNumber(date)}</Text>
-                {statusLabel && (
-                  <Text style={[styles.status, { color: statusColor }]} numberOfLines={1}>
-                    {statusLabel}
-                  </Text>
-                )}
+                <View style={styles.track}>
+                  {minutes !== null ? (
+                    <View style={[styles.fill, { width: `${Math.min(100, (minutes / fullDay) * 100)}%` }]} {...webData({ grow: "" })} />
+                  ) : null}
+                </View>
+                <Text style={[styles.status, compact && styles.statusCompact, { color: statusColor }]} numberOfLines={1}>
+                  {statusLabel ?? " "}
+                </Text>
               </View>
             );
           })}
@@ -85,26 +92,18 @@ export default function WorkScheduleCard({ weekDates, shift, punches, calendarDa
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 20,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  title: { fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: 4 },
-  shiftLine: { fontSize: 12, color: colors.muted, marginBottom: 12 },
-  emptyText: { color: colors.muted, fontSize: 13 },
-  row: { flexDirection: "row", justifyContent: "space-between" },
-  dayCol: { alignItems: "center", flex: 1, paddingVertical: 8, borderRadius: 12 },
-  dayColToday: { backgroundColor: colors.backgroundAlt },
-  weekday: { fontSize: 11, color: colors.muted, fontWeight: "600" },
-  weekdayToday: { color: colors.primary },
-  dayNum: { fontSize: 15, fontWeight: "700", color: colors.text, marginTop: 2 },
+  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
+  title: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
+  emptyText: { color: colors.muted, fontSize: 14, paddingHorizontal: 16, paddingBottom: 20 },
+  row: { flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border },
+  dayCol: { flex: 1, minWidth: 0, alignItems: "center", paddingVertical: 14, paddingHorizontal: 4 },
+  dayColToday: { backgroundColor: colors.primaryTint },
+  weekday: { fontSize: 12, lineHeight: 16, color: colors.muted },
+  weekdayToday: { color: colors.primary, fontWeight: "600" },
+  dayNum: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] },
   dayNumToday: { color: colors.primary },
-  status: { fontSize: 9, fontWeight: "700", marginTop: 4, textAlign: "center" },
+  track: { alignSelf: "stretch", height: 4, marginHorizontal: 8, marginTop: 10, marginBottom: 6, borderRadius: 2, backgroundColor: colors.backgroundAlt, overflow: "hidden" },
+  fill: { height: 4, borderRadius: 2, backgroundColor: colors.success },
+  status: { fontSize: 12, lineHeight: 16, textAlign: "center", fontVariant: ["tabular-nums"] },
+  statusCompact: { fontSize: 10 },
 });

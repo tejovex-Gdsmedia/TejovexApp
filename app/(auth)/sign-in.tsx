@@ -9,6 +9,7 @@ import {
 import { Link } from "expo-router";
 import { useAuth } from "../../src/context/AuthContext";
 import { colors } from "../../src/constants/colors";
+import { isWeb } from "../../src/constants/layout";
 import Screen from "../../src/components/layout/Screen";
 import AuthSplitLayout from "../../src/components/layout/AuthSplitLayout";
 import TejovexLogo from "../../src/components/brand/TejovexLogo";
@@ -46,16 +47,16 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen edges={["top", "bottom"]}>
+    <Screen edges={["top", "bottom"]} hideTopBar>
       <AuthSplitLayout>
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <Animated.View style={{ opacity: fade, alignItems: "center" }}>
+          <Animated.View style={{ opacity: fade, alignItems: isWeb ? "flex-start" : "center" }}>
             <TejovexLogo variant="full" size={44} style={styles.logo} />
-            <AIHeroRobot size={130} />
+            {isWeb ? null : <AIHeroRobot size={130} />}
           </Animated.View>
 
           <Text style={styles.title}>Welcome back</Text>
@@ -79,7 +80,7 @@ export default function SignInScreen() {
           />
 
           <PremiumButton
-            label="Sign In"
+            label="Sign in"
             onPress={handleSignIn}
             loading={submitting}
             accessibilityLabel="Sign in"
@@ -88,7 +89,7 @@ export default function SignInScreen() {
 
           <Link href="/(auth)/sign-up" asChild>
             <Pressable style={styles.linkBtn}>
-              <Text style={styles.linkText}>Don&apos;t have an account? Sign up</Text>
+              <Text style={styles.linkText}>New here? Create an account</Text>
             </Pressable>
           </Link>
         </ScrollView>
@@ -106,23 +107,23 @@ export default function SignInScreen() {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { padding: 24, paddingTop: 12, flexGrow: 1, justifyContent: "center" },
-  logo: { marginBottom: 8 },
+  content: { padding: 24, flexGrow: 1, justifyContent: "center", width: "100%", maxWidth: 428, alignSelf: "center" },
+  logo: { marginBottom: 24, marginLeft: isWeb ? -8 : 0 },
   title: {
-    fontSize: 26,
-    fontWeight: "700",
+    fontSize: 24,
+    lineHeight: 32,
+    fontWeight: "600",
     color: colors.text,
-    textAlign: "center",
-    marginTop: 8,
+    textAlign: isWeb ? "left" : "center",
   },
   subtitle: {
     fontSize: 15,
     color: colors.muted,
-    textAlign: "center",
-    marginBottom: 20,
+    textAlign: isWeb ? "left" : "center",
+    marginBottom: 16,
   },
   label: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
     color: colors.text,
     marginTop: 14,

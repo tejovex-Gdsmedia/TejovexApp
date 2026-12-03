@@ -1,31 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  FlatList,
-  ScrollView,
-  Modal,
-} from "react-native";
+import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../../src/context/AuthContext";
 import { useTaskStore } from "../../../src/store/taskStore";
-import TaskCard from "../../../src/components/TaskCard";
-import StatusTabs, { TaskTabKey } from "../../../src/components/StatusTabs";
 import { colors } from "../../../src/constants/colors";
+import { isWeb, useIsDesktopWeb } from "../../../src/constants/layout";
 import { Task, dueState } from "../../../src/types/task";
+import { webData } from "../../../src/web/globalStyles";
+import StatusTabs, { TaskTabKey } from "../../../src/components/StatusTabs";
+import TaskList from "../../../src/components/TaskList";
+import FilterSelect from "../../../src/components/ui/FilterSelect";
 import Screen from "../../../src/components/layout/Screen";
 
 type DateRange = "today" | "week" | "month" | "all";
 
 const dateRangeLabel: Record<DateRange, string> = {
   today: "Today",
-  week: "This Week",
-  month: "This Month",
-  all: "All",
+  week: "This week",
+  month: "This month",
+  all: "Any date",
 };
 
 function isInRange(task: Task, range: DateRange, now: Date): boolean {
@@ -53,6 +47,7 @@ function isInRange(task: Task, range: DateRange, now: Date): boolean {
 
 export default function MyTasksScreen() {
   const router = useRouter();
+  const isDesktop = useIsDesktopWeb();
   const { assignee, status } = useLocalSearchParams<{ assignee?: string; status?: string }>();
   const { profile } = useAuth();
   const isManager = profile?.role === "manager";
@@ -66,13 +61,10 @@ export default function MyTasksScreen() {
   const [search, setSearch] = useState("");
   const [dateRange, setDateRange] = useState<DateRange>("month");
   const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
-  const [priorityDropdownOpen, setPriorityDropdownOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
-  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [assigneeOverride, setAssigneeOverride] = useState<string | null | undefined>(
     undefined
   );
-  const [employeeDropdownOpen, setEmployeeDropdownOpen] = useState(false);
   const assigneeFilter = assigneeOverride !== undefined ? assigneeOverride : assignee ?? null;
   const [activeTabOverride, setActiveTabOverride] = useState<TaskTabKey | undefined>(undefined);
   const activeTab = activeTabOverride ?? (status as TaskTabKey) ?? "pending";
@@ -128,140 +120,96 @@ export default function MyTasksScreen() {
     return filtered.filter((t) => t.status === activeTab);
   }, [filtered, activeTab]);
 
-  return (
-    <Screen watermark>
-      <View style={styles.container}>
-      <View style={styles.topBar}>
-        <TextInput
-          style={styles.search}
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search title, description, T-number"
-          placeholderTextColor={colors.muted}
-          accessibilityLabel="Search tasks"
+  const header = (
+    <View>
+      <View style={styles.toolbar}>
+        <View style={styles.searchBox}>
+          <Ionicons name="search" size={16} color={colors.muted} />
+          <TextInput
+            style={styles.search}
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search tasks"
+            placeholderTextColor={colors.muted}
+            accessibilityLabel="Search tasks by title, description or number"
+          />
+        </View>
+        <FilterSelect
+          label="Due date"
+          value={dateRange}
+          options={(["today", "week", "month", "all"] as DateRange[]).map((r) => ({ value: r, label: dateRangeLabel[r] }))}
+          onChange={setDateRange}
+          active={dateRange !== "all"}
         />
+        <FilterSelect
+          label="Priority"
+          value={priorityFilter}
+          options={[
+            { value: null, label: "All priorities" },
+            { value: "low", label: "Low", dotColor: colors.priority.low },
+            { value: "medium", label: "Medium", dotColor: colors.priority.medium },
+            { value: "high", label: "High", dotColor: colors.priority.high },
+          ]}
+          onChange={setPriorityFilter}
+        />
+        <FilterSelect
+          label="Department"
+          value={categoryFilter}
+          options={[{ value: null, label: "All departments" }, ...categories.map((c) => ({ value: c, label: c }))]}
+          onChange={setCategoryFilter}
+        />
+        {isManager ? (
+          <FilterSelect
+            label="Employee"
+            value={assigneeFilter}
+            options={[{ value: null, label: "All employees" }, ...employees.map((e) => ({ value: e.id, label: e.fullName }))]}
+            onChange={setAssigneeOverride}
+          />
+        ) : null}
+        {isManager && isDesktop ? (
+          <Pressable
+            style={styles.newTask}
+            onPress={() => router.push("/task/new")}
+            accessibilityRole="button"
+            {...webData({ hover: "primary" })}
+          >
+            <Ionicons name="add" size={18} color={colors.white} />
+            <Text style={styles.newTaskText}>New task</Text>
+          </Pressable>
+        ) : null}
       </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterBar}
-        contentContainerStyle={styles.filterBarContent}
-      >
-        {(["today", "week", "month", "all"] as DateRange[]).map((r) => (
-          <Pressable
-            key={r}
-            style={[styles.filterChip, dateRange === r && styles.filterChipActive]}
-            onPress={() => setDateRange(r)}
-            accessibilityRole="button"
-            accessibilityLabel={`Date range ${dateRangeLabel[r]}`}
-            accessibilityState={{ selected: dateRange === r }}
-          >
-            <Text style={[styles.filterChipText, dateRange === r && styles.filterChipTextActive]}>
-              {dateRangeLabel[r]}
-            </Text>
-          </Pressable>
-        ))}
-
-        <Pressable
-          style={[styles.filterChip, priorityFilter !== null && styles.filterChipActive]}
-          onPress={() => setPriorityDropdownOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Filter by priority"
-          accessibilityState={{ selected: priorityFilter !== null }}
-        >
-          <View style={styles.priorityChipRow}>
-            <Text style={[styles.filterChipText, priorityFilter !== null && styles.filterChipTextActive]}>
-              {priorityFilter ? priorityFilter.charAt(0).toUpperCase() + priorityFilter.slice(1) : "Priority"}
-            </Text>
-            <Ionicons
-              name={priorityDropdownOpen ? "chevron-up" : "chevron-down"}
-              size={12}
-              color={priorityFilter !== null ? colors.white : colors.text}
-              style={{ marginLeft: 4 }}
-            />
-          </View>
-        </Pressable>
-
-        <Pressable
-          style={[styles.filterChip, categoryFilter !== null && styles.filterChipActive]}
-          onPress={() => setCategoryDropdownOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Filter by department"
-          accessibilityState={{ selected: categoryFilter !== null }}
-        >
-          <View style={styles.priorityChipRow}>
-            <Text style={[styles.filterChipText, categoryFilter !== null && styles.filterChipTextActive]}>
-              {categoryFilter ?? "Department"}
-            </Text>
-            <Ionicons
-              name={categoryDropdownOpen ? "chevron-up" : "chevron-down"}
-              size={12}
-              color={categoryFilter !== null ? colors.white : colors.text}
-              style={{ marginLeft: 4 }}
-            />
-          </View>
-        </Pressable>
-
-        {isManager && (
-          <Pressable
-            style={[styles.filterChip, assigneeFilter !== null && styles.filterChipActive]}
-            onPress={() => setEmployeeDropdownOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Filter by employee"
-            accessibilityState={{ selected: assigneeFilter !== null }}
-          >
-            <View style={styles.priorityChipRow}>
-              <Text style={[styles.filterChipText, assigneeFilter !== null && styles.filterChipTextActive]}>
-                {assigneeFilter !== null
-                  ? (employees.find((e) => e.id === assigneeFilter)?.fullName ?? "Employee")
-                  : "Employees"}
-              </Text>
-              <Ionicons
-                name={employeeDropdownOpen ? "chevron-up" : "chevron-down"}
-                size={12}
-                color={assigneeFilter !== null ? colors.white : colors.text}
-                style={{ marginLeft: 4 }}
-              />
-            </View>
-          </Pressable>
-        )}
-      </ScrollView>
 
       <StatusTabs
         tabs={[
           { key: "overdue", label: "Overdue", count: counts.overdue },
           { key: "pending", label: "Pending", count: counts.pending },
-          { key: "in_progress", label: "In Progress", count: counts.in_progress },
+          { key: "in_progress", label: "In progress", count: counts.in_progress },
           { key: "complete", label: "Complete", count: counts.complete },
         ]}
         active={activeTab}
         onChange={setActiveTabOverride}
       />
+    </View>
+  );
 
-      <FlatList
-        data={tabbed}
-        keyExtractor={(t) => t.id}
-        contentContainerStyle={styles.list}
-        refreshing={loading}
-        onRefresh={fetchTasks}
-        ListEmptyComponent={
-          <Text style={styles.empty}>
-            {isManager ? "No tasks yet. Tap + to create one" : "No tasks assigned to you yet"}
-          </Text>
+  return (
+    <Screen watermark>
+      <TaskList
+        tasks={tabbed}
+        header={header}
+        emptyText={
+          isManager
+            ? "No tasks match. Change the filters or create a new task."
+            : "No tasks here. New tasks assigned to you will show up in Pending."
         }
-        renderItem={({ item }) => (
-          <TaskCard
-            task={item}
-            showAssignee={isManager}
-            canChangeStatus={isManager || item.assigneeId === profile?.id}
-            onPress={() => router.push(`/task/${item.id}`)}
-            onSetStatus={(status) => setStatus(item.id, status)}
-          />
-        )}
+        loading={loading}
+        onRefresh={fetchTasks}
+        onSetStatus={setStatus}
+        showAssignee={isManager}
+        canChangeStatus={(t) => isManager || t.assigneeId === profile?.id}
       />
 
-      {isManager ? (
+      {isManager && !isDesktop ? (
         <Pressable
           style={styles.fab}
           onPress={() => router.push("/task/new")}
@@ -271,170 +219,51 @@ export default function MyTasksScreen() {
           <Ionicons name="add" size={28} color={colors.white} />
         </Pressable>
       ) : null}
-
-      <Modal
-        visible={priorityDropdownOpen}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setPriorityDropdownOpen(false)}
-      >
-        <Pressable style={styles.dropdownBackdrop} onPress={() => setPriorityDropdownOpen(false)}>
-          <View style={styles.dropdownMenu}>
-            {([null, "low", "medium", "high"] as (string | null)[]).map((p) => (
-              <Pressable
-                key={p ?? "all"}
-                style={[styles.dropdownItem, priorityFilter === p && styles.dropdownItemActive]}
-                onPress={() => {
-                  setPriorityFilter(p);
-                  setPriorityDropdownOpen(false);
-                }}
-              >
-                {p !== null && (
-                  <View style={[styles.priorityDot, { backgroundColor: colors.priority[p as "low" | "medium" | "high"] }]} />
-                )}
-                <Text style={[styles.dropdownItemText, priorityFilter === p && styles.dropdownItemTextActive]}>
-                  {p === null ? "All priorities" : p.charAt(0).toUpperCase() + p.slice(1)}
-                </Text>
-                {priorityFilter === p && (
-                  <Ionicons name="checkmark" size={14} color={colors.primary} style={{ marginLeft: "auto" }} />
-                )}
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
-
-      <Modal
-        visible={categoryDropdownOpen}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setCategoryDropdownOpen(false)}
-      >
-        <Pressable style={styles.dropdownBackdrop} onPress={() => setCategoryDropdownOpen(false)}>
-          <View style={styles.dropdownMenu}>
-            {([null, ...categories] as (string | null)[]).map((c) => (
-              <Pressable
-                key={c ?? "all"}
-                style={[styles.dropdownItem, categoryFilter === c && styles.dropdownItemActive]}
-                onPress={() => {
-                  setCategoryFilter(c);
-                  setCategoryDropdownOpen(false);
-                }}
-              >
-                <Text style={[styles.dropdownItemText, categoryFilter === c && styles.dropdownItemTextActive]}>
-                  {c === null ? "All departments" : c}
-                </Text>
-                {categoryFilter === c && (
-                  <Ionicons name="checkmark" size={14} color={colors.primary} style={{ marginLeft: "auto" }} />
-                )}
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
-
-      <Modal
-        visible={employeeDropdownOpen}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setEmployeeDropdownOpen(false)}
-      >
-        <Pressable style={styles.dropdownBackdrop} onPress={() => setEmployeeDropdownOpen(false)}>
-          <View style={styles.dropdownMenu}>
-            {([null, ...employees] as (typeof employees[number] | null)[]).map((e) => (
-              <Pressable
-                key={e?.id ?? "all"}
-                style={[styles.dropdownItem, assigneeFilter === (e?.id ?? null) && styles.dropdownItemActive]}
-                onPress={() => {
-                  setAssigneeOverride(e?.id ?? null);
-                  setEmployeeDropdownOpen(false);
-                }}
-              >
-                <Text style={[styles.dropdownItemText, assigneeFilter === (e?.id ?? null) && styles.dropdownItemTextActive]}>
-                  {e === null ? "All employees" : e.fullName}
-                </Text>
-                {assigneeFilter === (e?.id ?? null) && (
-                  <Ionicons name="checkmark" size={14} color={colors.primary} style={{ marginLeft: "auto" }} />
-                )}
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
-      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "transparent" },
-  topBar: { paddingHorizontal: 16, paddingTop: 16 },
-  search: {
-    backgroundColor: colors.backgroundAlt,
-    borderRadius: 16,
-    padding: 14,
-    fontSize: 15,
-    color: colors.text,
+  toolbar: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 12 },
+  searchBox: {
+    flexGrow: 1,
+    flexBasis: 220,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    height: 38,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.card,
   },
-  filterBar: { flexGrow: 0, marginTop: 10 },
-  filterBarContent: { gap: 8, paddingHorizontal: 16 },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    minHeight: 36,
-    justifyContent: "center",
-    borderRadius: 18,
-    backgroundColor: colors.backgroundAlt,
+  search: { flex: 1, minWidth: 0, height: 36, padding: 0, fontSize: 14, color: colors.text },
+  newTask: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 38,
+    paddingLeft: 12,
+    paddingRight: 16,
+    borderRadius: 8,
+    backgroundColor: colors.primary,
   },
-  filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  filterChipText: { fontSize: 12, fontWeight: "600", color: colors.text, textTransform: "capitalize" },
-  filterChipTextActive: { color: colors.white },
-  list: { padding: 16, paddingBottom: 140 },
-  empty: { textAlign: "center", color: colors.muted, marginTop: 40, fontSize: 15 },
+  newTaskText: { fontSize: 13, fontWeight: "600", color: colors.white },
   fab: {
     position: "absolute",
     right: 20,
-    bottom: 100,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    bottom: isWeb ? 20 : 100,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: colors.primary,
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
+    shadowColor: colors.primaryDeep,
+    shadowOpacity: 0.16,
+    shadowRadius: 32,
+    shadowOffset: { width: 0, height: 12 },
     elevation: 4,
   },
-  priorityChipRow: { flexDirection: "row", alignItems: "center" },
-  dropdownBackdrop: { flex: 1, justifyContent: "flex-start", paddingTop: 158, paddingHorizontal: 16 },
-  dropdownMenu: {
-    alignSelf: "flex-start",
-    backgroundColor: colors.card,
-    borderRadius: 14,
-    paddingVertical: 6,
-    minWidth: 170,
-    shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  dropdownItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    gap: 10,
-  },
-  dropdownItemActive: { backgroundColor: colors.backgroundAlt },
-  dropdownItemText: { fontSize: 14, fontWeight: "600", color: colors.text },
-  dropdownItemTextActive: { color: colors.primary },
-  priorityDot: { width: 8, height: 8, borderRadius: 4 },
 });

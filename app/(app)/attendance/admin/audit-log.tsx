@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { webData } from "../../../../src/web/globalStyles";
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../../../src/constants/colors";
 import Screen from "../../../../src/components/layout/Screen";
@@ -53,7 +54,7 @@ export default function AuditLogScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => (
-          <View style={styles.row}>
+          <View style={styles.row} {...webData({ row: "" })}>
             <Text style={styles.action}>
               {item.actorName ?? "System"} · {item.action} {item.entity}
             </Text>
@@ -69,7 +70,7 @@ export default function AuditLogScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   list: { padding: 20, paddingBottom: 60 },
-  row: { backgroundColor: colors.card, borderRadius: 20, padding: 14, marginBottom: 10 },
-  action: { fontWeight: "700", color: colors.text, fontSize: 13 },
+  row: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
+  action: { fontWeight: "600", color: colors.text, fontSize: 13 },
   time: { color: colors.muted, fontSize: 12, marginTop: 4 },
 });

@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { isWeb } from "../constants/layout";
+import { webData } from "../web/globalStyles";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/colors";
@@ -22,7 +24,7 @@ interface ReporteesCardProps {
 function statusFor(punch: Punch | undefined): { label: string; color: string } {
   if (punch?.checkOutAt) return { label: "Checked out", color: colors.muted };
   if (punch?.checkInAt) return { label: "Checked in", color: colors.status.complete };
-  return { label: "Yet to check-in", color: colors.danger };
+  return { label: "Not checked in", color: colors.warning };
 }
 
 function ReporteeRow({ reportee, punch }: { reportee: Reportee; punch: Punch | undefined }) {
@@ -35,7 +37,7 @@ function ReporteeRow({ reportee, punch }: { reportee: Reportee; punch: Punch | u
       accessibilityRole="button"
       accessibilityLabel={`View ${reportee.fullName}'s profile`}
     >
-      <Avatar name={reportee.fullName} avatarUrl={reportee.avatarUrl} size={36} borderRadius={10} />
+      <Avatar name={reportee.fullName} avatarUrl={reportee.avatarUrl} size={32} />
       <View style={styles.rowText}>
         <Text style={styles.rowName} numberOfLines={1}>{reportee.fullName}</Text>
         <Text style={[styles.rowStatus, { color: status.color }]}>{status.label}</Text>
@@ -48,7 +50,7 @@ export default function ReporteesCard({ reportees, punchByUserId, loading }: Rep
   const [modalOpen, setModalOpen] = useState(false);
   const [search, setSearch] = useState("");
 
-  const visible = reportees.slice(0, 3);
+  const visible = reportees.slice(0, 5);
   const remaining = reportees.length - visible.length;
 
   const filtered = useMemo(() => {
@@ -61,7 +63,7 @@ export default function ReporteesCard({ reportees, punchByUserId, loading }: Rep
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Reportees</Text>
+      <Text style={styles.title}>Your team today</Text>
 
       {loading ? (
         <Text style={styles.emptyText}>Loading...</Text>
@@ -72,17 +74,17 @@ export default function ReporteesCard({ reportees, punchByUserId, loading }: Rep
           ))}
           {remaining > 0 && (
             <Pressable onPress={() => setModalOpen(true)} accessibilityRole="button">
-              <Text style={styles.moreLink}>+{remaining} More</Text>
+              <Text style={styles.moreLink}>Show {remaining} more</Text>
             </Pressable>
           )}
         </>
       )}
 
-      <Modal visible={modalOpen} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setModalOpen(false)}>
+      <Modal visible={modalOpen} transparent animationType={isWeb ? "fade" : "slide"} statusBarTranslucent onRequestClose={() => setModalOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setModalOpen(false)}>
           <Pressable style={styles.sheet} onPress={() => {}}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Reportees</Text>
+              <Text style={styles.sheetTitle}>Your team today</Text>
               <Pressable onPress={() => setModalOpen(false)} accessibilityRole="button" accessibilityLabel="Close">
                 <Ionicons name="close" size={22} color={colors.muted} />
               </Pressable>
@@ -91,7 +93,7 @@ export default function ReporteesCard({ reportees, punchByUserId, loading }: Rep
             <PremiumInput
               value={search}
               onChangeText={setSearch}
-              placeholder="Search Employee"
+              placeholder="Search by name"
               style={styles.searchInput}
             />
 
@@ -110,36 +112,31 @@ export default function ReporteesCard({ reportees, punchByUserId, loading }: Rep
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 20,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  title: { fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: 10 },
+  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 16 },
+  title: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, marginBottom: 10 },
   emptyText: { color: colors.muted, fontSize: 13 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
   rowText: { flex: 1 },
   rowName: { fontSize: 14, fontWeight: "600", color: colors.text },
-  rowStatus: { fontSize: 12, fontWeight: "600", marginTop: 1 },
-  moreLink: { color: colors.primary, fontWeight: "700", fontSize: 13, marginTop: 4 },
+  rowStatus: { fontSize: 12, lineHeight: 16 },
+  moreLink: { color: colors.primary, fontWeight: "600", fontSize: 13, marginTop: 4 },
 
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
+  backdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: isWeb ? "center" : "flex-end" },
   sheet: {
+    borderBottomLeftRadius: isWeb ? 12 : 0,
+    borderBottomRightRadius: isWeb ? 12 : 0,
     backgroundColor: colors.card,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: isWeb ? 12 : 24,
+    borderTopRightRadius: isWeb ? 12 : 24,
     paddingTop: 16,
     paddingHorizontal: 20,
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     maxHeight: "75%",
   },
   sheetHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
-  sheetTitle: { fontSize: 17, fontWeight: "700", color: colors.text },
+  sheetTitle: { fontSize: 17, fontWeight: "600", color: colors.text },
   searchInput: { marginBottom: 10 },
   sheetList: { marginBottom: 20 },
 });

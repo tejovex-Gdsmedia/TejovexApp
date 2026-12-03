@@ -1,13 +1,32 @@
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Text, Pressable, StyleSheet, useWindowDimensions } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Task, Status, dueState } from "../types/task";
-import { relativeTime } from "../utils/dates";
 import { colors } from "../constants/colors";
+import { webData } from "../web/globalStyles";
+import Avatar from "./ui/Avatar";
+import StatusPill, { PillTone } from "./ui/StatusPill";
 
-const statusLabel: Record<Status, string> = {
-  pending: "Pending",
-  in_progress: "In progress",
-  complete: "Complete",
+const STATUS: Record<Status, { label: string; tone: PillTone }> = {
+  pending: { label: "Pending", tone: "neutral" },
+  in_progress: { label: "In progress", tone: "warning" },
+  complete: { label: "Complete", tone: "success" },
 };
+
+const DAY_MS = 86400000;
+
+function dueLabel(task: Task): string {
+  if (!task.dueDate) return "No due date";
+  const due = new Date(task.dueDate);
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOf(due) - startOf(new Date())) / DAY_MS);
+
+  if (dueState(task) === "overdue") {
+    return days === 0 ? "Overdue since today" : `Overdue by ${-days} day${days === -1 ? "" : "s"}`;
+  }
+  if (days === 0) return "Due today";
+  if (days === 1) return "Due tomorrow";
+  return `Due ${due.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`;
+}
 
 interface TaskCardProps {
   task: Task;
@@ -17,6 +36,7 @@ interface TaskCardProps {
   showAssignee?: boolean;
 }
 
+/** One task on one line: the circle completes it, the rest of the row opens it. */
 export default function TaskCard({
   task,
   onPress,
@@ -24,79 +44,62 @@ export default function TaskCard({
   canChangeStatus = false,
   showAssignee = false,
 }: TaskCardProps) {
+  const { width } = useWindowDimensions();
+  const compact = width < 720;
   const overdue = dueState(task) === "overdue";
-  const checklistTotal = task.checklist.length;
+  const done = task.status === "complete";
+  const canComplete = canChangeStatus && !!onSetStatus && !done;
   const checklistDone = task.checklist.filter((c) => c.isDone).length;
-  const progress = checklistTotal === 0 ? 0 : checklistDone / checklistTotal;
+  const status = STATUS[task.status];
 
   return (
-    <View style={styles.card}>
+    <View style={styles.row} {...webData({ hover: "row" })}>
       <Pressable
+        style={[styles.check, done && styles.checkDone, !canComplete && !done && styles.checkDisabled]}
+        onPress={() => onSetStatus?.("complete")}
+        disabled={!canComplete}
+        accessibilityRole="button"
+        accessibilityLabel={done ? `T-${task.taskNumber} is complete` : `Mark T-${task.taskNumber} as complete`}
+        hitSlop={12}
+        {...(canComplete ? webData({ hover: "check" }) : {})}
+      >
+        {done ? <Ionicons name="checkmark" size={14} color={colors.white} /> : null}
+      </Pressable>
+
+      <Pressable
+        style={styles.main}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`Open task T-${task.taskNumber}, ${task.title}`}
+        {...webData({ hover: "none" })}
       >
-        <View style={styles.topRow}>
-          <Text style={styles.taskNumber}>T-{task.taskNumber}</Text>
-          <Text style={styles.title} numberOfLines={1}>
-            {task.title}
-          </Text>
-          <Text style={[styles.time, overdue && styles.timeOverdue]}>
-            {overdue ? "Overdue • " : ""}
-            {relativeTime(task.createdAt)}
+        <View style={styles.text}>
+          <Text style={[styles.title, done && styles.titleDone]} numberOfLines={compact ? 2 : 1}>{task.title}</Text>
+          <Text style={styles.sub} numberOfLines={1}>
+            T-{task.taskNumber} · <Text style={overdue && styles.overdue}>{dueLabel(task)}</Text>
+            {task.checklist.length > 0 ? ` · ${checklistDone}/${task.checklist.length} steps` : ""}
+            {compact && showAssignee && task.assigneeName ? ` · ${task.assigneeName}` : ""}
           </Text>
         </View>
-
-        {showAssignee && task.assigneeName ? (
-          <Text style={styles.assignee}>Assigned to {task.assigneeName}</Text>
-        ) : null}
-
-        <View style={styles.infoRow}>
-          {checklistTotal > 0 ? (
-            <View
-              style={styles.checklistRow}
-              accessibilityLabel={`${checklistDone} of ${checklistTotal} done`}
-            >
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
-              </View>
-              <Text style={styles.checklistText}>
-                {checklistDone}/{checklistTotal}
-              </Text>
-            </View>
-          ) : (
-            <View
-              style={[styles.statusDot, { backgroundColor: colors.status[task.status] }]}
-            />
-          )}
-          <Text style={styles.statusText}>{statusLabel[task.status]}</Text>
-        </View>
+        {task.priority === "high" && !done && !compact ? <StatusPill label="High priority" tone="danger" /> : null}
       </Pressable>
 
-      {canChangeStatus && onSetStatus ? (
-        <View style={styles.actions}>
-          {task.status !== "in_progress" && (
-            <Pressable
-              style={styles.actionBtn}
-              onPress={() => onSetStatus("in_progress")}
-              accessibilityRole="button"
-              accessibilityLabel={`Mark T-${task.taskNumber} as in progress`}
-              hitSlop={8}
-            >
-              <Text style={styles.actionText}>In Progress</Text>
-            </Pressable>
-          )}
-          {task.status !== "complete" && (
-            <Pressable
-              style={[styles.actionBtn, styles.completeBtn]}
-              onPress={() => onSetStatus("complete")}
-              accessibilityRole="button"
-              accessibilityLabel={`Mark T-${task.taskNumber} as complete`}
-              hitSlop={8}
-            >
-              <Text style={[styles.actionText, styles.completeText]}>Complete</Text>
-            </Pressable>
-          )}
+      {canChangeStatus && onSetStatus && task.status === "pending" ? (
+        <Pressable
+          style={styles.start}
+          onPress={() => onSetStatus("in_progress")}
+          accessibilityRole="button"
+          accessibilityLabel={`Mark T-${task.taskNumber} as in progress`}
+          hitSlop={8}
+        >
+          <Text style={styles.startText}>Start</Text>
+        </Pressable>
+      ) : null}
+      {compact && task.status === "pending" ? null : <StatusPill label={status.label} tone={status.tone} />}
+      {showAssignee && !compact && task.assigneeName ? (
+        <View accessibilityLabel={`Assigned to ${task.assigneeName}`} style={styles.assignee}>
+          <Avatar name={task.assigneeName} size={28} />
+          <Text style={styles.assigneeName} numberOfLines={1}>{task.assigneeName}</Text>
         </View>
       ) : null}
     </View>
@@ -104,46 +107,34 @@ export default function TaskCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 60,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     backgroundColor: colors.card,
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 1,
   },
-  topRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  taskNumber: { fontSize: 12, fontWeight: "700", color: colors.primary },
-  title: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.text },
-  time: { fontSize: 12, color: colors.muted },
-  timeOverdue: { color: colors.danger, fontWeight: "700" },
-  assignee: { fontSize: 12, color: colors.muted, marginTop: 4 },
-  infoRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
-  checklistRow: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 70 },
-  progressTrack: {
-    width: 40,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.border,
-    overflow: "hidden",
-  },
-  progressFill: { height: 6, backgroundColor: colors.primary },
-  checklistText: { fontSize: 12, color: colors.muted },
-  statusDot: { width: 10, height: 10, borderRadius: 5 },
-  statusText: { fontSize: 12, color: colors.muted, flex: 1 },
-  actions: { flexDirection: "row", gap: 6, marginTop: 10 },
-  actionBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    minHeight: 32,
+  check: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    alignItems: "center",
     justifyContent: "center",
-    borderRadius: 14,
-    backgroundColor: colors.backgroundAlt,
   },
-  completeBtn: { backgroundColor: colors.status.complete },
-  actionText: { fontSize: 12, fontWeight: "600", color: colors.text },
-  completeText: { color: colors.white },
+  checkDone: { backgroundColor: colors.success, borderColor: colors.success },
+  checkDisabled: { borderColor: colors.border },
+  main: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
+  text: { flex: 1, minWidth: 0 },
+  title: { fontSize: 14, lineHeight: 20, fontWeight: "500", color: colors.text },
+  titleDone: { color: colors.muted },
+  sub: { fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2 },
+  overdue: { color: colors.danger, fontWeight: "600" },
+  start: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  startText: { fontSize: 12, lineHeight: 16, fontWeight: "600", color: colors.text },
+  assignee: { width: 148, flexDirection: "row", alignItems: "center", gap: 8 },
+  assigneeName: { flex: 1, fontSize: 13, color: colors.muted },
 });

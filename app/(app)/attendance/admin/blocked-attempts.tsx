@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { webData } from "../../../../src/web/globalStyles";
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../../../src/constants/colors";
 import Screen from "../../../../src/components/layout/Screen";
@@ -19,6 +20,7 @@ const REASON_LABELS: Record<string, string> = {
   location_unavailable: "Location unavailable",
   verification_failed: "Biometric verification failed",
   invalid_method: "Invalid verification method",
+  device_mismatch: "Not their registered phone",
   vpn_detected: "VPN or proxy detected",
   ip_not_allowed: "Device IP not on the office allowlist",
   error: "Unexpected error",
@@ -76,7 +78,7 @@ export default function BlockedAttemptsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => (
-          <View style={styles.row}>
+          <View style={styles.row} {...webData({ row: "" })}>
             <Text style={styles.name}>{item.userName ?? "Unknown"}</Text>
             <Text style={styles.reason}>
               {TYPE_LABELS[item.type] ?? item.type} · {REASON_LABELS[item.reason] ?? item.reason}
@@ -94,8 +96,8 @@ export default function BlockedAttemptsScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   list: { padding: 20, paddingBottom: 60 },
-  row: { backgroundColor: colors.card, borderRadius: 20, padding: 14, marginBottom: 10 },
-  name: { fontWeight: "700", color: colors.text },
+  row: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
+  name: { fontWeight: "600", color: colors.text },
   reason: { color: colors.danger, fontSize: 13, marginTop: 4 },
   time: { color: colors.muted, fontSize: 12, marginTop: 4 },
 });

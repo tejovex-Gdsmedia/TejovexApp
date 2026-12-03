@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, Platform, View, Text, Pressable, StyleSheet } from "react-native";
+import { ActivityIndicator, View, Text, Pressable, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,7 +10,8 @@ import { useTaskStore } from "../src/store/taskStore";
 import { setAttendanceCompanyId } from "../src/attendance/api";
 import { setupNotifications, syncReminders } from "../src/utils/notifications";
 import { colors } from "../src/constants/colors";
-import { WEB_MAX_WIDTH } from "../src/constants/layout";
+import { forgetOpenedAt, landingRoute } from "../src/navigation/landing";
+import "../src/web/globalStyles";
 
 // Module-level, not a ref: see the comment on the effect below for why a
 // per-instance ref can't actually guard this.
@@ -89,9 +90,15 @@ function RootLayoutNav() {
   useEffect(() => {
     if (session && profile && !signingUp && lastNavigatedUserId !== session.user.id) {
       lastNavigatedUserId = session.user.id;
-      router.replace("/(app)/home");
+      router.replace(landingRoute());
     }
   }, [session, profile, signingUp, router]);
+
+  useEffect(() => {
+    if (loading || !session || !profile) return;
+    const timer = setTimeout(forgetOpenedAt, 3000);
+    return () => clearTimeout(timer);
+  }, [loading, session, profile]);
 
   useEffect(() => {
     syncReminders(useTaskStore.getState().tasks);
@@ -113,7 +120,7 @@ function RootLayoutNav() {
     );
   }
 
-  if (session && !profile) {
+  if (session && !profile && !signingUp) {
     return (
       <View style={styles.webOuter}>
         <View style={[styles.webInner, styles.center]}>
@@ -160,22 +167,8 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  // On native this is a plain flex:1 pass-through (no visual change). On a
-  // real desktop browser window it keeps the app's mobile-first layout
-  // (fixed paddings, bottom tabs, etc.) from stretching edge-to-edge by
-  // centering it into a phone-width column instead — same width every
-  // screen already assumes, just no longer equal to the full window.
-  webOuter: {
-    flex: 1,
-    alignItems: "center",
-    backgroundColor: Platform.OS === "web" ? colors.border : colors.background,
-  },
-  webInner: {
-    flex: 1,
-    width: "100%",
-    maxWidth: Platform.OS === "web" ? WEB_MAX_WIDTH : undefined,
-    backgroundColor: colors.background,
-  },
+  webOuter: { flex: 1, backgroundColor: colors.background },
+  webInner: { flex: 1, width: "100%" },
   center: {
     flex: 1,
     alignItems: "center",
@@ -188,7 +181,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 8,
   },
-  signOutText: { color: colors.white, fontWeight: "700" },
+  signOutText: { color: colors.white, fontWeight: "600" },
 });

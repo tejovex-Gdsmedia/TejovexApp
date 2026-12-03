@@ -40,6 +40,7 @@ export default function ChangePasswordScreen({ onDone }: { onDone: () => void })
   };
 
   return (
+    <View style={styles.screen}>
     <View style={styles.container}>
       <AppDialog
         visible={!!dialog}
@@ -60,12 +61,14 @@ export default function ChangePasswordScreen({ onDone }: { onDone: () => void })
 
       <PremiumButton label="Continue" onPress={handleSubmit} loading={submitting} style={styles.button} />
     </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background, padding: 24, justifyContent: "center" },
-  title: { fontSize: 22, fontWeight: "700", color: colors.text, marginBottom: 8, textAlign: "center" },
+  screen: { flex: 1, backgroundColor: colors.background },
+  container: { flex: 1, padding: 24, justifyContent: "center", width: "100%", maxWidth: 448, alignSelf: "center" },
+  title: { fontSize: 22, fontWeight: "600", color: colors.text, marginBottom: 8, textAlign: "center" },
   subtitle: { fontSize: 14, color: colors.muted, marginBottom: 24, textAlign: "center" },
   label: { fontSize: 14, fontWeight: "600", color: colors.text, marginTop: 14, marginBottom: 6 },
   button: { marginTop: 24 },

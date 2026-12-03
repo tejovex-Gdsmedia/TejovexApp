@@ -2,16 +2,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { colors } from "../../constants/colors";
 
-const AVATAR_COLORS = [
-  colors.accent,
-  colors.primary,
-  colors.primaryDeep,
-  "#7C3AED",
-  "#059669",
-  "#D97706",
-  "#DB2777",
-  "#0891B2",
-];
+// Brand and status hues only, each dark enough for white initials.
+const AVATAR_COLORS = [colors.primaryDeep, colors.primary, colors.success, colors.warning, colors.muted];
 
 function getInitials(fullName: string): string {
   const parts = fullName.trim().split(/\s+/);
@@ -62,5 +54,5 @@ export default function Avatar({ name, avatarUrl, size = 36, borderRadius }: Ava
 
 const styles = StyleSheet.create({
   wrap: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  text: { color: colors.white, fontWeight: "700", letterSpacing: 0.5 },
+  text: { color: colors.white, fontWeight: "600" },
 });

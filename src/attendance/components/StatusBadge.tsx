@@ -4,13 +4,13 @@ import { DAY_STATUS_LABELS, DayStatus } from "../rules";
 import { RequestStatus } from "../types";
 
 const DAY_STATUS_COLORS: Record<DayStatus, string> = {
-  present: "#047857",
-  late: "#B45309",
-  half_day: "#B45309",
-  absent: "#B91C1C",
-  on_leave: "#0E7AD6",
-  holiday_weekend: "#64748B",
-  missing_checkout: "#B91C1C",
+  present: colors.success,
+  late: colors.warning,
+  half_day: colors.warning,
+  absent: colors.danger,
+  on_leave: colors.primary,
+  holiday_weekend: colors.muted,
+  missing_checkout: colors.danger,
 };
 
 export function DayStatusBadge({ status }: { status: DayStatus }) {
@@ -23,16 +23,16 @@ export function DayStatusBadge({ status }: { status: DayStatus }) {
 
 const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   pending: "Pending",
-  manager_approved: "Manager Approved",
+  manager_approved: "Manager approved",
   approved: "Approved",
   rejected: "Rejected",
 };
 
 const REQUEST_STATUS_COLORS: Record<RequestStatus, string> = {
-  pending: "#B45309",
-  manager_approved: "#0E7AD6",
-  approved: "#047857",
-  rejected: "#B91C1C",
+  pending: colors.warning,
+  manager_approved: colors.primary,
+  approved: colors.success,
+  rejected: colors.danger,
 };
 
 export function RequestStatusBadge({ status }: { status: RequestStatus }) {
@@ -46,11 +46,11 @@ export function RequestStatusBadge({ status }: { status: RequestStatus }) {
 const styles = StyleSheet.create({
   badge: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
+    paddingVertical: 2,
+    borderRadius: 999,
     alignSelf: "flex-start",
   },
-  text: { fontSize: 12, fontWeight: "700" },
+  text: { fontSize: 12, fontWeight: "600" },
 });
 
 // Re-export colors for screens that need the plain palette (e.g. dashboard tiles).

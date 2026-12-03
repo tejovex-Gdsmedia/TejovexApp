@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isWeb } from "../../src/constants/layout";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,6 +10,7 @@ import Screen from "../../src/components/layout/Screen";
 import AppDialog from "../../src/components/ui/AppDialog";
 import Avatar from "../../src/components/ui/Avatar";
 import { debugPushToken } from "../../src/utils/notifications";
+import { goBack } from "../../src/navigation/goBack";
 
 function InfoRow({
   icon,
@@ -115,15 +117,16 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
       >
-        {/* Back button */}
+        {isWeb ? null : (
         <Pressable
           style={styles.backBtn}
-          onPress={() => router.back()}
+          onPress={() => goBack("/(app)/home")}
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
+        )}
 
         {/* Avatar */}
         <View style={styles.avatarSection}>
@@ -225,7 +228,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   avatarSection: { alignItems: "center", paddingVertical: 24 },
-  name: { fontSize: 22, fontWeight: "700", color: colors.text, marginTop: 14, marginBottom: 8 },
+  name: { fontSize: 22, fontWeight: "600", color: colors.text, marginTop: 14, marginBottom: 8 },
   roleBadge: {
     backgroundColor: colors.backgroundAlt,
     borderRadius: 20,
@@ -239,33 +242,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 12,
     paddingVertical: 14,
     paddingHorizontal: 16,
     marginBottom: 16,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  viewFullProfileText: { flex: 1, fontSize: 15, fontWeight: "700", color: colors.text },
+  viewFullProfileText: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.text },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 20,
+    borderRadius: 12,
     padding: 20,
     marginBottom: 20,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   cardTitle: {
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "600",
     color: colors.muted,
-    textTransform: "uppercase",
+    
     letterSpacing: 0.8,
     marginBottom: 16,
   },
@@ -292,19 +289,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     backgroundColor: colors.backgroundAlt,
-    borderRadius: 16,
+    borderRadius: 8,
     paddingVertical: 14,
     marginBottom: 12,
   },
-  debugText: { fontSize: 15, fontWeight: "700", color: colors.primary },
+  debugText: { fontSize: 15, fontWeight: "600", color: colors.primary },
   signOutBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#FEF2F2",
-    borderRadius: 16,
+    backgroundColor: colors.dangerTint,
+    borderRadius: 8,
     paddingVertical: 14,
   },
-  signOutText: { fontSize: 15, fontWeight: "700", color: colors.danger },
+  signOutText: { fontSize: 15, fontWeight: "600", color: colors.danger },
 });

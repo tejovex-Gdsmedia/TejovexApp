@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { View, Text, ScrollView, Pressable, RefreshControl, StyleSheet } from "react-native";
+import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions } from "react-native";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "../../../src/context/AuthContext";
 import { useTaskStore } from "../../../src/store/taskStore";
 import { colors } from "../../../src/constants/colors";
+import { isWeb } from "../../../src/constants/layout";
+import { webData } from "../../../src/web/globalStyles";
 import { computeStats, statsByAssignee } from "../../../src/utils/stats";
 import Screen from "../../../src/components/layout/Screen";
-import StatCard from "../../../src/components/dashboard/StatCard";
+import { pageRefresh } from "../../../src/components/ui/pageRefresh";
+import StatStrip from "../../../src/components/StatStrip";
 import WeeklyBarChart from "../../../src/components/dashboard/WeeklyBarChart";
-import GaugeChart from "../../../src/components/dashboard/GaugeChart";
 import TeamMemberRow, { MemberStatus } from "../../../src/components/dashboard/TeamMemberRow";
 import AddEmployeeModal, { NewEmployee } from "../../../src/components/dashboard/AddEmployeeModal";
 import { WeeklyBarPoint } from "../../../src/data/dashboardMock";
@@ -41,6 +43,7 @@ function buildWeeklyChart(tasks: Task[]): WeeklyBarPoint[] {
 export default function TeamScreen() {
   const router = useRouter();
   const { profile } = useAuth();
+  const wide = useWindowDimensions().width >= 800;
   const tasks = useTaskStore((s) => s.tasks);
   const profiles = useTaskStore((s) => s.profiles);
   const fetchTasks = useTaskStore((s) => s.fetchTasks);
@@ -86,7 +89,7 @@ export default function TeamScreen() {
   }, [tasks]);
 
   if (profile && profile.role !== "manager") {
-    return <Redirect href="/" />;
+    return <Redirect href="/(app)/home" />;
   }
 
   const memberRows = employeeStats.map(({ profile: p, open, overdue }) => {
@@ -106,78 +109,56 @@ export default function TeamScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={pageRefresh(refreshing, onRefresh)}
       >
         <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.heading}>Team</Text>
-            <Text style={styles.subheading}>Everything your team is shipping, in one calm place.</Text>
-          </View>
+          <Text style={styles.subheading}>
+            {employees.length} {employees.length === 1 ? "person" : "people"}, {stats.completionRate}% of tasks complete
+          </Text>
           <Pressable
             style={styles.addBtn}
             onPress={() => setModalVisible(true)}
             accessibilityRole="button"
-            accessibilityLabel="Add employee"
+            {...webData({ hover: "primary" })}
           >
-            <Text style={styles.addBtnText}>+ Add Employee</Text>
+            <Text style={styles.addBtnText}>Add employee</Text>
           </Pressable>
         </View>
 
-        <View style={styles.statGrid}>
-          <StatCard
-            label="Total Tasks"
-            value={stats.total}
-            caption="Across the team"
-            highlighted
-            onPress={() => router.push("/my-tasks")}
-          />
-          <StatCard
-            label="Completed"
-            value={stats.complete}
-            caption="This cycle"
-            onPress={() => router.push({ pathname: "/my-tasks", params: { status: "complete" } })}
-          />
-          <StatCard
-            label="In Progress"
-            value={stats.inProgress}
-            caption="Currently active"
-            onPress={() => router.push({ pathname: "/my-tasks", params: { status: "in_progress" } })}
-          />
-          <StatCard
-            label="Overdue"
-            value={stats.overdue}
-            caption="Needs attention"
-            onPress={() => router.push({ pathname: "/my-tasks", params: { status: "overdue" } })}
-          />
-        </View>
+        <StatStrip
+          stats={[
+            { label: "All tasks", value: stats.total, onPress: () => router.push("/my-tasks") },
+            { label: "In progress", value: stats.inProgress, onPress: () => router.push({ pathname: "/my-tasks", params: { status: "in_progress" } }) },
+            { label: "Overdue", value: stats.overdue, color: stats.overdue > 0 ? colors.danger : undefined, onPress: () => router.push({ pathname: "/my-tasks", params: { status: "overdue" } }) },
+            { label: "Complete", value: stats.complete, onPress: () => router.push({ pathname: "/my-tasks", params: { status: "complete" } }) },
+          ]}
+        />
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Task Completions This Week</Text>
-          <WeeklyBarChart data={weeklyChart} />
-        </View>
-
-        <View style={styles.row}>
-          <View style={[styles.card, styles.flexCard]}>
-            <Text style={styles.cardTitle}>Due Today</Text>
+        <View style={[styles.row, !wide && styles.rowStacked]}>
+          <View style={[styles.card, wide && styles.flexCard]}>
+            <Text style={styles.cardTitle}>Completed this week</Text>
+            <WeeklyBarChart data={weeklyChart} />
+          </View>
+          <View style={[styles.card, wide && styles.flexCard]}>
+            <Text style={styles.cardTitle}>Due today</Text>
             {tasksDueToday.length === 0 ? (
-              <Text style={styles.reminderTime}>Nothing due today</Text>
+              <Text style={styles.empty}>Nothing due today.</Text>
             ) : (
               <>
-                <Text style={styles.reminderTitle}>{tasksDueToday[0].title}</Text>
-                {tasksDueToday.length > 1 && (
-                  <Text style={styles.reminderTime}>+{tasksDueToday.length - 1} more</Text>
-                )}
+                {tasksDueToday.slice(0, 4).map((t) => (
+                  <Pressable key={t.id} style={styles.dueRow} onPress={() => router.push(`/task/${t.id}`)} accessibilityRole="button">
+                    <Text style={styles.dueTitle} numberOfLines={1}>{t.title}</Text>
+                    <Text style={styles.dueMeta}>{t.assigneeName ?? "Unassigned"}</Text>
+                  </Pressable>
+                ))}
+                {tasksDueToday.length > 4 && <Text style={styles.dueMeta}>{tasksDueToday.length - 4} more</Text>}
               </>
             )}
           </View>
-          <View style={[styles.card, styles.flexCard]}>
-            <Text style={styles.cardTitle}>Task Progress</Text>
-            <GaugeChart percent={stats.completionRate} />
-          </View>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Team Collaboration</Text>
+          <Text style={styles.cardTitle}>Who is working on what</Text>
           {memberRows.length === 0 ? (
             <Text style={styles.empty}>No employees yet — add one to get started.</Text>
           ) : (
@@ -198,35 +179,18 @@ export default function TeamScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 140, gap: 16 },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
-  heading: { fontSize: 22, fontWeight: "700", color: colors.text },
-  subheading: { fontSize: 13, color: colors.muted, marginTop: 4, maxWidth: 220 },
-  addBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  addBtnText: { color: colors.white, fontWeight: "700", fontSize: 13 },
-  statGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 20,
-    padding: 18,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 1,
-  },
-  cardTitle: { fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: 12 },
-  row: { flexDirection: "row", gap: 16 },
-  flexCard: { flex: 1 },
-  reminderTitle: { fontSize: 14, fontWeight: "600", color: colors.primaryDeep },
-  reminderTime: { fontSize: 12, color: colors.muted, marginTop: 4 },
-  empty: { color: colors.muted, fontSize: 14 },
-  pendingLabel: { fontSize: 12, fontWeight: "700", color: colors.muted, marginTop: 12, marginBottom: 2 },
+  content: { padding: isWeb ? 24 : 16, paddingBottom: isWeb ? 48 : 140, gap: 20 },
+  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
+  subheading: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.muted },
+  addBtn: { minHeight: 40, justifyContent: "center", paddingHorizontal: 16, borderRadius: 8, backgroundColor: colors.primary },
+  addBtnText: { color: colors.white, fontWeight: "600", fontSize: 13 },
+  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 20 },
+  cardTitle: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, marginBottom: 12 },
+  row: { flexDirection: "row", gap: 20 },
+  rowStacked: { flexDirection: "column" },
+  flexCard: { flex: 1, minWidth: 0 },
+  dueRow: { paddingVertical: 8 },
+  dueTitle: { fontSize: 14, lineHeight: 20, fontWeight: "500", color: colors.text },
+  dueMeta: { fontSize: 12, lineHeight: 16, color: colors.muted },
+  empty: { color: colors.muted, fontSize: 14, lineHeight: 20 },
 });

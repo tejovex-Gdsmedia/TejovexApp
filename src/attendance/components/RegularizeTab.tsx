@@ -8,11 +8,8 @@ import PremiumInput from "../../components/ui/PremiumInput";
 import { RequestStatusBadge } from "./StatusBadge";
 import { EmptyState, ErrorState } from "./StateViews";
 import { applyRegularizationRequest, fetchMyRegularizationRequests } from "../api";
+import { istDate } from "../rules";
 import { PunchType, RegularizationRequest } from "../types";
-
-function toDateString(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
 
 export default function RegularizeTab({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true);
@@ -47,7 +44,7 @@ export default function RegularizeTab({ userId }: { userId: string }) {
       requestedTime.setHours(time.getHours(), time.getMinutes(), 0, 0);
 
       const result = await applyRegularizationRequest({
-        punchDate: toDateString(date),
+        punchDate: istDate(date),
         type,
         requestedTime: requestedTime.toISOString(),
         reason: reason.trim(),
@@ -76,7 +73,7 @@ export default function RegularizeTab({ userId }: { userId: string }) {
       <View style={styles.form}>
         <Text style={styles.label}>Date</Text>
         <Pressable style={styles.dateChip} onPress={() => setPickerTarget("date")}>
-          <Text style={styles.dateChipText}>{toDateString(date)}</Text>
+          <Text style={styles.dateChipText}>{istDate(date)}</Text>
         </Pressable>
 
         <Text style={styles.label}>Type</Text>
@@ -141,27 +138,27 @@ export default function RegularizeTab({ userId }: { userId: string }) {
 }
 
 const styles = StyleSheet.create({
-  form: { backgroundColor: colors.card, borderRadius: 20, padding: 16 },
+  form: { width: "100%", maxWidth: 640, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16 },
   label: { fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 10, marginBottom: 6 },
-  dateChip: { backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  dateChip: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   typeRow: { flexDirection: "row", gap: 8 },
-  typeChip: { flex: 1, backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingVertical: 10, alignItems: "center" },
+  typeChip: { flex: 1, backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingVertical: 10, alignItems: "center" },
   typeChipSelected: { backgroundColor: colors.primary },
   typeChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   typeChipTextSelected: { color: colors.white },
   submitButton: { marginTop: 18 },
-  sectionHeader: { fontSize: 17, fontWeight: "700", color: colors.text, marginTop: 24, marginBottom: 8 },
+  sectionHeader: { fontSize: 17, fontWeight: "600", color: colors.text, marginTop: 24, marginBottom: 8 },
   spinner: { marginTop: 16 },
   requestRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    backgroundColor: colors.card,
-    borderRadius: 20,
+    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
+    borderRadius: 12,
     padding: 14,
     marginBottom: 10,
   },
-  requestText: { fontWeight: "700", color: colors.text },
+  requestText: { fontWeight: "600", color: colors.text },
   requestReason: { color: colors.muted, fontSize: 12, marginTop: 4, maxWidth: 220 },
 });

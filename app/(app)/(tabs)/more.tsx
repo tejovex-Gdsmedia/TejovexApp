@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Pressable, View, Text, StyleSheet } from "react-native";
+import { Pressable, ScrollView, View, Text, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { useAuth } from "../../../src/context/AuthContext";
 import { colors } from "../../../src/constants/colors";
 import Screen from "../../../src/components/layout/Screen";
+import Avatar from "../../../src/components/ui/Avatar";
+import StatusPill from "../../../src/components/ui/StatusPill";
+import { isWeb } from "../../../src/constants/layout";
 import PremiumButton from "../../../src/components/ui/PremiumButton";
 import AppDialog from "../../../src/components/ui/AppDialog";
 
@@ -31,22 +34,23 @@ export default function MoreScreen() {
 
   return (
     <Screen watermark>
-      <View style={styles.container}>
-        <View style={styles.profileCard}>
-          <Text style={styles.name}>{profile?.fullName ?? "Unknown"}</Text>
-          <View
-            style={[
-              styles.roleBadge,
-              { backgroundColor: profile?.role === "employee" ? colors.muted : colors.primary },
-            ]}
-          >
-            <Text style={styles.roleBadgeText}>
-              {profile?.role === "manager" ? "Manager" : profile?.role === "hr" ? "HR" : "Employee"}
-            </Text>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Pressable
+          style={styles.profileCard}
+          onPress={() => router.push("/(app)/profile")}
+          accessibilityRole="button"
+          accessibilityLabel="View your profile"
+        >
+          <Avatar name={profile?.fullName ?? "?"} avatarUrl={profile?.avatarUrl} size={44} />
+          <View style={styles.profileText}>
+            <Text style={styles.name}>{profile?.fullName ?? "Unknown"}</Text>
+            <Text style={styles.profileHint}>View your profile</Text>
           </View>
-        </View>
-
-        <View style={styles.spacer} />
+          <StatusPill
+            label={profile?.role === "manager" ? "Manager" : profile?.role === "hr" ? "HR" : "Employee"}
+            tone="info"
+          />
+        </Pressable>
 
         {isAttendanceAdmin && (
           <Pressable
@@ -55,8 +59,20 @@ export default function MoreScreen() {
             accessibilityRole="button"
             accessibilityLabel="Invite Employees"
           >
-            <Ionicons name="person-add" size={20} color={colors.primary} />
-            <Text style={styles.linkRowText}>Invite Employees</Text>
+            <Ionicons name="person-add-outline" size={18} color={colors.muted} />
+            <Text style={styles.linkRowText}>Invite employees</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        )}
+
+        {isAttendanceAdmin && (
+          <Pressable
+            style={styles.linkRow}
+            onPress={() => router.push("/(app)/settings/joining-details")}
+            accessibilityRole="button"
+          >
+            <Ionicons name="document-text-outline" size={18} color={colors.muted} />
+            <Text style={styles.linkRowText}>Joining details</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
         )}
@@ -68,8 +84,8 @@ export default function MoreScreen() {
             accessibilityRole="button"
             accessibilityLabel="WhatsApp Notifications"
           >
-            <Ionicons name="logo-whatsapp" size={20} color={colors.primary} />
-            <Text style={styles.linkRowText}>WhatsApp Notifications</Text>
+            <Ionicons name="logo-whatsapp" size={18} color={colors.muted} />
+            <Text style={styles.linkRowText}>WhatsApp notifications</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
         )}
@@ -81,8 +97,8 @@ export default function MoreScreen() {
             accessibilityRole="button"
             accessibilityLabel="Web Access"
           >
-            <Ionicons name="desktop" size={20} color={colors.primary} />
-            <Text style={styles.linkRowText}>Web Access</Text>
+            <Ionicons name="desktop-outline" size={18} color={colors.muted} />
+            <Text style={styles.linkRowText}>Web access</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
         )}
@@ -92,12 +108,13 @@ export default function MoreScreen() {
           onPress={confirmSignOut}
           variant="danger"
           accessibilityLabel="Sign out"
+          style={styles.signOut}
         />
 
         <Text style={styles.version}>
           Task Manager v{Constants.expoConfig?.version ?? "1.0.0"}
         </Text>
-      </View>
+      </ScrollView>
 
       <AppDialog
         visible={!!dialog}
@@ -113,44 +130,33 @@ export default function MoreScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20 },
+  container: { padding: isWeb ? 24 : 16, gap: 8 },
   profileCard: {
-    backgroundColor: colors.card,
-    borderRadius: 24,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 1,
-    padding: 28,
+    flexDirection: "row",
     alignItems: "center",
-    marginTop: 20,
+    gap: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
   },
-  name: { fontSize: 20, fontWeight: "700", color: colors.text },
-  roleBadge: {
-    marginTop: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    borderRadius: 14,
-  },
-  roleBadgeText: { color: colors.white, fontWeight: "700", fontSize: 13 },
-  spacer: { flex: 1 },
+  profileText: { flex: 1, minWidth: 0 },
+  name: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text },
+  profileHint: { fontSize: 13, lineHeight: 18, color: colors.muted },
   linkRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    minHeight: 52,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    marginBottom: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
   },
-  linkRowText: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.text },
-  version: {
-    textAlign: "center",
-    color: colors.muted,
-    fontSize: 13,
-    marginTop: 20,
-    marginBottom: 100,
-  },
+  linkRowText: { flex: 1, fontSize: 14, fontWeight: "600", color: colors.text },
+  signOut: { marginTop: 12 },
+  version: { textAlign: "center", color: colors.muted, fontSize: 12, marginTop: 12, marginBottom: isWeb ? 24 : 100 },
 });

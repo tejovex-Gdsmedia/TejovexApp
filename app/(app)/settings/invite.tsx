@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { isWeb } from "../../../src/constants/layout";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../src/constants/colors";
 import Screen from "../../../src/components/layout/Screen";
@@ -10,6 +10,8 @@ import PremiumInput from "../../../src/components/ui/PremiumInput";
 import { useAuth } from "../../../src/context/AuthContext";
 import { supabase } from "../../../src/lib/supabase";
 import { Role } from "../../../src/types/task";
+import { goBack } from "../../../src/navigation/goBack";
+import { isEmailDomain } from "../../../supabase/functions/_shared/joining";
 
 const ROLE_OPTIONS: { key: Role; label: string }[] = [
   { key: "employee", label: "Employee" },
@@ -28,13 +30,13 @@ interface InviteRow {
 
 export default function InviteEmployeesScreen() {
   const { profile, company } = useAuth();
-  const router = useRouter();
   const allowed = profile?.role === "manager" || profile?.role === "hr";
 
   const [loading, setLoading] = useState(true);
   const [invites, setInvites] = useState<InviteRow[]>([]);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("employee");
+  const [domain, setDomain] = useState("");
   const [generating, setGenerating] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{
@@ -59,11 +61,18 @@ export default function InviteEmployeesScreen() {
   useEffect(() => {
     if (!profile) return;
     if (!allowed) {
-      router.back();
+      goBack("/(app)/(tabs)/more");
       return;
     }
     loadInvites();
-  }, [profile?.id, allowed, loadInvites, router]);
+    if (!company) return;
+    supabase
+      .from("company_settings")
+      .select("email_domain")
+      .eq("company_id", company.id)
+      .maybeSingle()
+      .then(({ data }) => setDomain((data?.email_domain as string | null) ?? ""));
+  }, [profile?.id, allowed, company, loadInvites]);
 
   if (!profile || !allowed || !company) {
     return (
@@ -75,9 +84,30 @@ export default function InviteEmployeesScreen() {
     );
   }
 
+  const saveDomain = async (value: string) => {
+    const { data, error } = await supabase
+      .from("company_settings")
+      .update({ email_domain: value })
+      .eq("company_id", company.id)
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (data.length > 0) return;
+    const { error: insertError } = await supabase
+      .from("company_settings")
+      .insert({ company_id: company.id, created_by: profile.id, email_domain: value });
+    if (insertError) throw new Error(insertError.message);
+  };
+
   const handleGenerate = async () => {
+    const emailDomain = domain.trim().toLowerCase().replace(/^@/, "");
+    if (!isEmailDomain(emailDomain)) {
+      setDialog({ title: "Company email domain", message: "Enter the domain for login emails, like yourcompany.com." });
+      return;
+    }
     setGenerating(true);
     try {
+      await saveDomain(emailDomain);
+      setDomain(emailDomain);
       const { data, error } = await supabase
         .from("invites")
         .insert({
@@ -91,7 +121,11 @@ export default function InviteEmployeesScreen() {
 
       if (error || !data) throw new Error(error?.message ?? "Could not generate the invite.");
 
-      const link = `https://tejovex.app/join?token=${data.token}`;
+      // Falls back to the address this web app is open at.
+      const origin =
+        process.env.EXPO_PUBLIC_WEB_URL?.replace(/\/$/, "") ||
+        (isWeb ? window.location.origin : "https://tejovex.app");
+      const link = `${origin}/join?token=${data.token}`;
       setEmail("");
       setRole("employee");
       await loadInvites();
@@ -143,21 +177,32 @@ export default function InviteEmployeesScreen() {
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <>
+            {isWeb ? null : (
             <Pressable
               style={styles.backBtn}
-              onPress={() => router.back()}
+              onPress={() => goBack("/(app)/(tabs)/more")}
               accessibilityRole="button"
               accessibilityLabel="Go back"
             >
               <Ionicons name="arrow-back" size={22} color={colors.text} />
             </Pressable>
+            )}
 
-            <Text style={styles.heading}>Invite Employees</Text>
+            {isWeb ? null : <Text style={styles.heading}>Invite Employees</Text>}
             <Text style={styles.subheading}>
-              Generate a link to invite someone to join {company.name}.
+              Share the link with a new joiner. They fill in their details and get their login for {company.name}.
             </Text>
 
-            <Text style={styles.label}>Email (optional)</Text>
+            <Text style={styles.label}>Company email domain</Text>
+            <PremiumInput
+              value={domain}
+              onChangeText={setDomain}
+              placeholder="yourcompany.com"
+              autoCapitalize="none"
+            />
+            <Text style={styles.hint}>Login emails are made from it. Use a domain your company owns.</Text>
+
+            <Text style={styles.label}>Their personal email (optional)</Text>
             <PremiumInput
               value={email}
               onChangeText={setEmail}
@@ -251,13 +296,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  heading: { fontSize: 22, fontWeight: "700", color: colors.text, marginTop: 8 },
+  heading: { fontSize: 22, fontWeight: "600", color: colors.text, marginTop: 8 },
   subheading: { fontSize: 14, color: colors.muted, marginTop: 6, marginBottom: 24, lineHeight: 20 },
   label: { fontSize: 14, fontWeight: "600", color: colors.text, marginTop: 14, marginBottom: 6 },
+  hint: { fontSize: 12, color: colors.muted, marginTop: 6 },
   roleToggle: {
     flexDirection: "row",
     backgroundColor: colors.backgroundAlt,
-    borderRadius: 14,
+    borderRadius: 8,
     padding: 4,
   },
   roleOption: {
@@ -265,7 +311,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minHeight: 44,
     justifyContent: "center",
-    borderRadius: 10,
+    borderRadius: 8,
     alignItems: "center",
   },
   roleOptionActive: { backgroundColor: colors.primary },
@@ -273,14 +319,14 @@ const styles = StyleSheet.create({
   roleLabelActive: { color: colors.white },
   generateButton: { marginTop: 20 },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 28 },
-  sectionTitle: { fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: 12 },
+  sectionTitle: { fontSize: 15, fontWeight: "600", color: colors.text, marginBottom: 12 },
   loader: { marginTop: 12 },
   emptyText: { fontSize: 14, color: colors.muted },
   inviteRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
+    borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 12,
@@ -289,5 +335,5 @@ const styles = StyleSheet.create({
   inviteEmail: { fontSize: 15, fontWeight: "600", color: colors.text },
   inviteMeta: { fontSize: 13, color: colors.muted, marginTop: 2 },
   revokeBtn: { paddingHorizontal: 12, paddingVertical: 8, minHeight: 44, justifyContent: "center" },
-  revokeText: { fontSize: 14, fontWeight: "700", color: colors.danger },
+  revokeText: { fontSize: 14, fontWeight: "600", color: colors.danger },
 });

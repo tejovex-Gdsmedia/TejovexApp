@@ -4,6 +4,7 @@ import {
   useEffect,
   useState,
   useCallback,
+  useRef,
   ReactNode,
   Dispatch,
   SetStateAction,
@@ -21,7 +22,7 @@ import {
 } from "../types/task";
 import { registerPushToken, setupNotifications } from "../utils/notifications";
 import { recordPunch } from "../attendance/api";
-import { enforceWebLoginRestrictions, requestBrowserLocation } from "../attendance/webLoginGuard";
+import { enforceWebLoginRestrictions, requestBrowserLocation, setWebPunching, webPunching } from "../attendance/webLoginGuard";
 
 interface AuthContextValue {
   session: Session | null;
@@ -30,6 +31,8 @@ interface AuthContextValue {
   setCompany: Dispatch<SetStateAction<Company | null>>;
   loading: boolean;
   signingUp: boolean;
+  /** Signed in, but the account belongs to no company yet. */
+  needsCompany: boolean;
   refreshProfile: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (
@@ -38,8 +41,7 @@ interface AuthContextValue {
     password: string,
     phone: string,
     whatsappNumber: string,
-    companyName?: string,
-    inviteToken?: string
+    companyName: string
   ) => Promise<{ needsEmailConfirmation: boolean }>;
   signOut: () => Promise<void>;
 }
@@ -52,11 +54,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
   const [signingUp, setSigningUp] = useState(false);
+  const [needsCompany, setNeedsCompany] = useState(false);
+  // Same flag as `signingUp`, readable from the auth listener below.
+  const signingUpRef = useRef(false);
 
   const loadProfile = useCallback(async (userId: string) => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, full_name, role, phone, company_id, avatar_url")
+      .select("id, full_name, role, phone, company_id, avatar_url, date_of_joining, created_at")
       .eq("id", userId)
       .single();
 
@@ -64,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.warn("Failed to load profile:", error.message);
       setProfile(null);
       setCompany(null);
+      setNeedsCompany(false);
       return;
     }
 
@@ -74,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // has run, where a profile legitimately has no company yet.
     if (!row.company_id) {
       setCompany(null);
+      setNeedsCompany(true);
       return;
     }
 
@@ -86,10 +93,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (companyError) {
       console.warn("Failed to load company:", companyError.message);
       setCompany(null);
+      setNeedsCompany(false);
       return;
     }
 
     setCompany(mapCompany(companyRow as CompanyRow));
+    setNeedsCompany(false);
   }, []);
 
   useEffect(() => {
@@ -118,7 +127,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Keep the loading spinner visible while we fetch the profile.
         // Without this, React renders once with session set but profile null,
         // which briefly shows the "Unable to load your profile" error screen.
-        setLoading(true);
+        // Not during signUp(): the spinner replaces the sign-up screen, and
+        // any error it was about to show is lost. signUp() loads the profile
+        // itself once the company and role are in place.
+        const duringSignUp = signingUpRef.current;
+        if (!duringSignUp) setLoading(true);
         setSession(newSession);
 
         // Supabase's own guidance: never await a Supabase call directly
@@ -135,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
           try {
             if (newSession) {
-              await loadProfile(newSession.user.id);
+              if (!duringSignUp) await loadProfile(newSession.user.id);
               // Register this device for push notifications after sign-in
               setupNotifications().then((granted) => {
                 if (granted) registerPushToken(newSession.user.id).catch(() => {});
@@ -143,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             } else {
               setProfile(null);
               setCompany(null);
+              setNeedsCompany(false);
             }
           } catch (err) {
             console.error("[AuthContext] loadProfile threw on auth state change:", err);
@@ -184,6 +198,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (error) throw error;
 
+    if (Platform.OS === "web") setWebPunching(!!webCheckIn);
+
     if (webCheckIn) {
       // Best-effort auto check-in: a business-rule response (already
       // checked in today, non-working day, wfh with no office, etc.) is
@@ -199,8 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password: string,
       phone: string,
       whatsappNumber: string,
-      companyName?: string,
-      inviteToken?: string
+      companyName: string
     ) => {
       // This project auto-confirms email, so auth.signUp() below persists a
       // session immediately — and app/_layout.tsx's Stack.Protected switches
@@ -213,6 +228,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // showing (auth) regardless of `session` until this whole function —
       // including the final loadProfile() refresh — settles, success or
       // failure. Always cleared in `finally` so it can never get stuck true.
+      signingUpRef.current = true;
       setSigningUp(true);
       try {
         const { data, error } = await supabase.auth.signUp({
@@ -224,7 +240,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const userId = data.user?.id;
 
-        if (userId && companyName) {
+        if (userId) {
           const { data: result, error: fnError } = await supabase.functions.invoke(
             "create-company",
             { body: { company_name: companyName, user_id: userId } }
@@ -234,22 +250,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // instead of leaving a broken, company-less account signed in.
             await supabase.auth.signOut().catch(() => {});
             throw new Error(fnError?.message ?? "Could not create your company.");
-          }
-        } else if (userId && inviteToken) {
-          const { data: result, error: fnError } = await supabase.functions.invoke(
-            "accept-invite",
-            { body: { token: inviteToken, user_id: userId } }
-          );
-          if (fnError || !result?.ok) {
-            // Same reasoning as the create-company branch above — don't leave
-            // a signed-in account with the invite's role/company never
-            // actually applied.
-            await supabase.auth.signOut().catch(() => {});
-            throw new Error(
-              result?.reason === "invalid_token"
-                ? "This invite link is invalid or has expired."
-                : fnError?.message ?? "Could not accept the invite."
-            );
           }
         }
 
@@ -262,6 +262,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         return { needsEmailConfirmation: !data.session };
       } finally {
+        signingUpRef.current = false;
         setSigningUp(false);
       }
     },
@@ -269,10 +270,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    // Auto check-out on explicit logout only (web portal; never on tab/
+    // Auto check-out on explicit logout only (web portal, and only when Web
+    // Access was on at sign-in; never on tab/
     // browser close, since that never calls this). Best-effort: a denied
     // location or a business-rule rejection must never block signing out.
-    if (Platform.OS === "web") {
+    if (Platform.OS === "web" && webPunching()) {
+      setWebPunching(false);
       try {
         const location = await requestBrowserLocation();
         await recordPunch({ type: "check_out", lat: location?.lat ?? null, lng: location?.lng ?? null, method: "web" });
@@ -297,7 +300,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ session, profile, company, setCompany, loading, signingUp, refreshProfile, signIn, signUp, signOut }}
+      value={{ session, profile, company, setCompany, loading, signingUp, needsCompany, refreshProfile, signIn, signUp, signOut }}
     >
       {children}
     </AuthContext.Provider>

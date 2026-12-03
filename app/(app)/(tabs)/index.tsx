@@ -1,21 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "../../../src/context/AuthContext";
 import { useTaskStore } from "../../../src/store/taskStore";
+import StatStrip from "../../../src/components/StatStrip";
 import TaskCard from "../../../src/components/TaskCard";
 import { colors } from "../../../src/constants/colors";
 import { computeStats, statsByAssignee } from "../../../src/utils/stats";
 import Screen from "../../../src/components/layout/Screen";
-
-function StatTile({ label, value }: { label: string; value: string | number }) {
-  return (
-    <View style={styles.tile}>
-      <Text style={styles.tileValue}>{value}</Text>
-      <Text style={styles.tileLabel}>{label}</Text>
-    </View>
-  );
-}
+import { pageRefresh } from "../../../src/components/ui/pageRefresh";
 
 export default function DashboardScreen() {
   const router = useRouter();
@@ -83,17 +76,19 @@ export default function DashboardScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={pageRefresh(refreshing, onRefresh)}
       >
       <Text style={styles.heading}>{isManager ? "Team overview" : "My overview"}</Text>
 
-      <View style={styles.grid}>
-        <StatTile label="Total" value={stats.total} />
-        <StatTile label="Overdue" value={stats.overdue} />
-        <StatTile label="Due today" value={stats.dueToday} />
-        <StatTile label={isManager ? "Complete this week" : "Complete"} value={stats.complete} />
-        <StatTile label="Completion" value={`${stats.completionRate}%`} />
-      </View>
+      <StatStrip
+        stats={[
+          { label: "Total", value: stats.total },
+          { label: "Overdue", value: stats.overdue, color: stats.overdue > 0 ? colors.danger : undefined },
+          { label: "Due today", value: stats.dueToday },
+          { label: "Complete", value: stats.complete },
+          { label: "Completion", value: `${stats.completionRate}%` },
+        ]}
+      />
 
       {isManager ? (
         <>
@@ -123,15 +118,18 @@ export default function DashboardScreen() {
           {urgentTasks.length === 0 ? (
             <Text style={styles.empty}>Nothing urgent right now</Text>
           ) : (
-            urgentTasks.map((task) => (
-              <TaskCard
-                key={task.id}
-                task={task}
-                canChangeStatus={task.assigneeId === profile?.id}
-                onPress={() => router.push(`/task/${task.id}`)}
-                onSetStatus={(status) => setStatus(task.id, status)}
-              />
-            ))
+            <View style={styles.taskCard}>
+              {urgentTasks.map((task, i) => (
+                <View key={task.id} style={i > 0 && styles.taskDivider}>
+                  <TaskCard
+                    task={task}
+                    canChangeStatus={task.assigneeId === profile?.id}
+                    onPress={() => router.push(`/task/${task.id}`)}
+                    onSetStatus={(status) => setStatus(task.id, status)}
+                  />
+                </View>
+              ))}
+            </View>
           )}
         </>
       )}
@@ -143,35 +141,20 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "transparent" },
   content: { padding: 20, paddingBottom: 120 },
-  heading: { fontSize: 22, fontWeight: "700", color: colors.text, marginBottom: 16 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: {
-    flexBasis: "47%",
-    backgroundColor: colors.card,
-    borderRadius: 20,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 1,
-    padding: 16,
-  },
-  tileValue: { fontSize: 24, fontWeight: "700", color: colors.text },
-  tileLabel: { fontSize: 13, color: colors.muted, marginTop: 4 },
-  sectionTitle: { fontSize: 16, fontWeight: "700", color: colors.text, marginTop: 24, marginBottom: 10 },
+  heading: { fontSize: 22, fontWeight: "600", color: colors.text, marginBottom: 16 },
+  sectionTitle: { fontSize: 16, fontWeight: "600", color: colors.text, marginTop: 24, marginBottom: 10 },
   empty: { color: colors.muted, fontSize: 14 },
+  taskCard: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
+  taskDivider: { borderTopWidth: 1, borderTopColor: colors.border },
   employeeRow: {
     backgroundColor: colors.card,
-    borderRadius: 18,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 1,
+    borderRadius: 12,
     padding: 14,
     marginBottom: 8,
     minHeight: 44,
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   employeeName: { fontSize: 15, fontWeight: "600", color: colors.text },
   employeeCounts: { fontSize: 13, color: colors.muted, marginTop: 2 },

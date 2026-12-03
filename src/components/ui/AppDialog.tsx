@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { colors } from "../../constants/colors";
+import { isWeb } from "../../constants/layout";
+import { webData } from "../../web/globalStyles";
 
 interface AppDialogProps {
   visible: boolean;
@@ -46,21 +48,23 @@ export default function AppDialog({
     <Modal
       transparent
       visible={visible}
-      animationType="fade"
+      // Callers clear the text as they close, so a fade-out would show an empty box.
+      animationType={isWeb ? "none" : "fade"}
       statusBarTranslucent
       onRequestClose={onDismiss}
     >
       <Pressable style={styles.backdrop} onPress={isConfirm ? undefined : onDismiss}>
-        <View style={styles.card}>
+        <View style={styles.card} role="alertdialog" aria-label={title} {...webData({ pop: "" })}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
 
           {isConfirm ? (
             <View style={styles.row}>
-              <Pressable style={[styles.btn, styles.btnCancel]} onPress={onDismiss}>
+              <Pressable accessibilityRole="button" style={[styles.btn, styles.btnCancel]} onPress={onDismiss}>
                 <Text style={styles.btnCancelText}>Cancel</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
                 style={[
                   styles.btn,
                   confirmStyle === "destructive" ? styles.btnDestructive : styles.btnPrimary,
@@ -72,15 +76,15 @@ export default function AppDialog({
             </View>
           ) : hasCopy ? (
             <View style={styles.row}>
-              <Pressable style={[styles.btn, styles.btnCancel]} onPress={onDismiss}>
+              <Pressable accessibilityRole="button" style={[styles.btn, styles.btnCancel]} onPress={onDismiss}>
                 <Text style={styles.btnCancelText}>{okText}</Text>
               </Pressable>
-              <Pressable style={[styles.btn, styles.btnPrimary]} onPress={handleCopy}>
+              <Pressable accessibilityRole="button" style={[styles.btn, styles.btnPrimary]} onPress={handleCopy}>
                 <Text style={styles.btnActionText}>{copied ? "Copied!" : "Copy"}</Text>
               </Pressable>
             </View>
           ) : (
-            <Pressable style={[styles.btn, styles.btnPrimary, styles.btnFull]} onPress={onDismiss}>
+            <Pressable accessibilityRole="button" style={[styles.btn, styles.btnPrimary, styles.btnFull]} onPress={onDismiss}>
               <Text style={styles.btnActionText}>{okText}</Text>
             </Pressable>
           )}
@@ -93,17 +97,18 @@ export default function AppDialog({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: colors.scrim,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 32,
   },
   card: {
     width: "100%",
+    maxWidth: 400,
     backgroundColor: colors.card,
-    borderRadius: 20,
+    borderRadius: 12,
     padding: 24,
-    shadowColor: "#000",
+    shadowColor: colors.primaryDeep,
     shadowOpacity: 0.18,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 6 },
@@ -111,16 +116,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 17,
-    fontWeight: "700",
+    fontWeight: "600",
     color: colors.text,
     marginBottom: 8,
-    textAlign: "center",
-  },
+      },
   message: {
     fontSize: 14,
     color: colors.muted,
-    textAlign: "center",
-    lineHeight: 20,
+        lineHeight: 20,
     marginBottom: 20,
   },
   row: {
@@ -129,8 +132,8 @@ const styles = StyleSheet.create({
   },
   btn: {
     flex: 1,
-    paddingVertical: 13,
-    borderRadius: 14,
+    minHeight: 42,
+    borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -138,6 +141,6 @@ const styles = StyleSheet.create({
   btnCancel: { backgroundColor: colors.backgroundAlt },
   btnPrimary: { backgroundColor: colors.primary },
   btnDestructive: { backgroundColor: colors.danger },
-  btnCancelText: { fontSize: 15, fontWeight: "600", color: colors.muted },
-  btnActionText: { fontSize: 15, fontWeight: "700", color: colors.white },
+  btnCancelText: { fontSize: 14, fontWeight: "600", color: colors.text },
+  btnActionText: { fontSize: 14, fontWeight: "600", color: colors.white },
 });

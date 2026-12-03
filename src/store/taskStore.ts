@@ -46,8 +46,9 @@ interface TaskState {
   setCompanyId: (companyId: string | null) => void;
   fetchTasks: () => Promise<void>;
   fetchProfiles: () => Promise<void>;
-  createTask: (input: NewTask) => Promise<void>;
-  updateTask: (id: string, changes: Partial<NewTask>) => Promise<void>;
+  /** Resolves false when the task was not saved. */
+  createTask: (input: NewTask) => Promise<boolean>;
+  updateTask: (id: string, changes: Partial<NewTask>) => Promise<boolean>;
   deleteTask: (id: string) => Promise<void>;
   setStatus: (id: string, status: Status) => Promise<void>;
   toggleChecklistItem: (itemId: string, isDone: boolean) => Promise<void>;
@@ -75,7 +76,10 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
   error: null,
   companyId: null,
 
-  setCompanyId: (companyId) => set({ companyId }),
+  // Called while rendering (app/_layout.tsx), so only notify on a real change.
+  setCompanyId: (companyId) => {
+    if (get().companyId !== companyId) set({ companyId });
+  },
 
   fetchTasks: async () => {
     const { companyId } = get();
@@ -119,12 +123,12 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
     const userId = userData.user?.id;
     if (!userId) {
       fail(set, "You must be signed in to create a task.");
-      return;
+      return false;
     }
     const { companyId } = get();
     if (!companyId) {
       fail(set, "Your account isn't linked to a company yet.");
-      return;
+      return false;
     }
 
     const { data: inserted, error } = await supabase
@@ -147,7 +151,7 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
 
     if (error || !inserted) {
       fail(set, error?.message ?? "Failed to create task.");
-      return;
+      return false;
     }
 
     const taskId = inserted.id as string;
@@ -191,6 +195,7 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
     }
 
     await get().fetchTasks();
+    return true;
   },
 
   updateTask: async (id, changes) => {
@@ -212,7 +217,7 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
       if (error) {
         set({ tasks: previousTasks });
         fail(set, error.message);
-        return;
+        return false;
       }
     }
 
@@ -269,6 +274,7 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
     }
 
     await get().fetchTasks();
+    return true;
   },
 
   deleteTask: async (id) => {

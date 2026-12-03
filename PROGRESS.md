@@ -1,6 +1,6 @@
 # PROGRESS.md — TaskManager (Tejovex)
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-03_
 
 ---
 
@@ -53,6 +53,53 @@ App is functional and in active development. Auth, task management, and the full
 ---
 
 ## Recently completed
+
+### End-to-end web test: fixed attendance, reports and task-saving bugs (2026-12-03)
+- **Repeat check-in overwrote the first one**: `record_punch()` tested `v_punch is not null`, which Postgres only treats as true when every column is filled, so it never blocked anyone who hadn't checked out. Corrections had the same hole. Never use `is not null` on a whole record
+- **Old `record_punch()` overload removed**: it had no device check, so calling it directly skipped the one-phone rule
+- **SQL**: run `supabase/migrations/fix_repeat_check_in.sql` last. Re-running an older migration that defines `record_punch()` or `apply_regularization_request()` brings the bug back
+- **Web Access off now means no automatic check-in/out**. It only happens when the sign-in guard was active (`webPunching()` in `webLoginGuard.ts`)
+- **Reports** count absences, and Export CSV works on web. History includes today. Nobody is absent before they joined (`firstWorkDate()`), and the week strip shows approved leave
+- **Tasks**: a failed save keeps the form open and says so. New tasks on web default to tomorrow 6 pm
+- **`send-push` and `send-whatsapp`** accept calls from the website. **Deploy**: `npx supabase functions deploy send-push send-whatsapp`
+- **Verified** as manager, HR and employee in the browser, on a local database with the repo's schema. **Not verified**: production, native builds, real push, WhatsApp and email delivery
+- **Known gaps**: the "Add employee" forms on Team and Employees skip the joining form; visited pages stay loaded in the background on web
+
+### Fixed HR being unable to change an employee's office, shift or status (2026-12-03)
+- **Causes**: the audit trigger read `new.id`, which `attendance_settings` doesn't have; the app used an upsert, which the table's policies refuse; and some rows had no `company_id`, so HR couldn't see them
+- **Fix**: `supabase/migrations/fix_attendance_settings_audit.sql` and `updateEmployeeSettings()` in `src/attendance/api.ts`
+- **SQL**: run that migration in the Supabase SQL Editor
+- **Verified** in a local database with the repo's schema, as HR, manager and employee. **Not verified** in production
+
+### Invite link → joining form → instant login (2026-12-03)
+- **Flow**: HR/manager shares a link → the joiner fills in one form (`app/(auth)/join.tsx`) → `complete-joining` creates the account with the invite's role and returns a generated login (`first.last@<company domain>`) plus a temporary password, also emailed through Resend. They must change the password at first sign-in
+- **Where details go**: `employee_joining_details` and `employee_bank_details` (new, written only by the edge function), plus the existing `employee_identity_docs` and `profiles`. Shown on `settings/joining-details`; ID and bank details are HR only
+- **Reset login**: button on the employee page → `reset-employee-login`. HR and the company owner can reset anyone, other managers only employees
+- **Privacy fix in the same migration**: `employee_identity_docs` policies had no company check, so HR could read other companies' PAN/Aadhaar
+- **Shared rules**: `supabase/functions/_shared/joining.ts` is imported by both the app and the edge function; keep it free of imports
+- **Trigger limits**: the service role can't update `profiles.phone` or an employee's shift, so `complete-joining` sets phone through user metadata and recreates the `attendance_settings` row
+- **Replaces** the invite branch of `signUp()`. `accept-invite` is now used only by `JoinCompany` (accounts left without a company)
+- **SQL**: run `supabase/migrations/add_joining_form.sql` before generating invites; the Invite page needs its new column
+- **Deploy**: `npx supabase functions deploy complete-joining reset-employee-login`
+- **Secrets**: `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`. App build: `EXPO_PUBLIC_WEB_URL` for invite links
+- **Verified**: real function code run against a local fake database, in the browser. **Not verified**: the migration, RLS, real Supabase Auth, email, native builds
+
+### Fixed invite sign-up leaving accounts as Employee with nothing loading (2026-12-03)
+- **Cause**: the invite dialog copies the full link, but sign-up sent the pasted text as the bare token, so `accept-invite` rejected it after the account already existed (default role, no company). The error was never seen: the auth listener's `loading` spinner unmounted the sign-up screen, despite the earlier `signingUp` guard
+- **Fix (app code only)**: `src/utils/invite.ts` accepts a link or a token; `signUp()` checks the invite before creating the account and no longer triggers the spinner. `src/components/JoinCompany.tsx` replaces the app for a signed-in account with no company, so it can paste an invite and recover
+- **Invite links**: `tejovex.app` is not a registered domain. Links made on web now use the web app's own address; links made in the native app still use `tejovex.app` and only work pasted
+- **Verified** against a local fake backend, not with a real sign-up
+- **Known gaps**: `provision_attendance_settings()` picks any company's "General" shift, so HR should set office and shift for each new joiner. `JoinCompany` can't create a company, only join one
+
+### Web UI redesign (2026-12-03)
+- **Why**: the web app looked like a stretched phone app and had no transitions. Frontend only: nothing changed in `supabase/`, `src/store`, `src/context`, `src/attendance/*.ts`, `src/lib` or `src/utils`
+- **Shell**: `src/components/layout/AppShell.tsx` puts a role-aware sidebar beside every signed-in page on desktop web; narrow windows and native keep the bottom tabs. `src/navigation/routes.ts` is the one list of page titles, parents and nav entries
+- **Shared pieces**: `PunchPanel`, `StatStrip`, `TaskList`, `ui/FilterSelect`, `ui/StatusPill`, `ui/pageRefresh`, `brand/Facet`. Reuse these before writing a new card or filter
+- **Motion and hover**: `src/web/globalStyles.ts`, switched on with `webData({ hover, row })`. Respects reduced motion; no effect on native
+- **Shape rules**: radius 8 for controls, 12 for cards, 999 for pills; hairline borders instead of shadows. Native picks up the same colors and shapes
+- **Navigation changes**: on web, a reload or bookmark returns to the same page instead of Home (`src/navigation/landing.ts`; the once-per-user guard in `app/_layout.tsx` is unchanged). Use `goBack(fallback)` from `src/navigation/goBack.ts`, not `router.back()`: a reloaded page has nothing to go back to
+- **Verified**: typecheck clean; manager, HR and employee clicked through in the browser against a local fake backend with made-up data. **Not verified**: native builds, and the real Supabase backend
+- **Jest**: 3 of 55 tests fail (`rules`, `mapping`, `taskStore`), all covering source files this change did not touch
 
 ### Fixed invite-link role mismatch (HR invite → signed-up as Employee); hardened signup/invite-accept against a session-navigation race (2026-12-02)
 - **Why**: user reported that a real account invited as HR via a manager-generated invite link ended up with role "employee" and the Employee panel instead of HR
@@ -323,8 +370,6 @@ App is functional and in active development. Auth, task management, and the full
 ---
 
 ## Known bugs
-- **Compounding UX gap**: when `createTask()` fails for any reason, `app/(app)/task/new.tsx` calls `router.back()` unconditionally (`await createTask(values); router.back();`) with no check of the result and no error dialog — the user sees nothing and the task just silently doesn't exist. Found while diagnosing the "managers can't create tasks" bug below, since it's exactly what made that bug silent. Worth auditing other `TaskForm`-based submit handlers for the same pattern.
-- `send-whatsapp` and `send-push` edge functions have no CORS headers (unlike the newer `create-company`/`accept-invite`/`lookup-invite`/`invite-employee`), so both fail with a CORS error when called from the web platform — fire-and-forget calls, so they fail silently and don't break the triggering action (task assignment, leave approval), but WhatsApp/push notifications never actually go out when the app runs on web.
 - `app/(app)/attendance/admin/approvals.tsx` has a pre-existing `set-state-in-effect` lint error
 - `src/utils/notifications.ts` has a pre-existing `AndroidImportance` import error (enum moved in SDK 58)
 - Biometric login uses the phone owner's fingerprint, so any enrolled fingerprint on the device can log in as any user — no per-user biometric binding (by design; noted in `docs/attendance-decisions.md`)

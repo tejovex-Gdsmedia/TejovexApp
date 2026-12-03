@@ -51,6 +51,18 @@ export function requestBrowserLocation(): Promise<{ lat: number; lng: number } |
   });
 }
 
+const WEB_PUNCH_KEY = "tejovex:web-punch";
+
+/** Whether this browser's sign-in checked the person in, so signing out should check them out. */
+export function webPunching(): boolean {
+  return window.localStorage.getItem(WEB_PUNCH_KEY) === "1";
+}
+
+export function setWebPunching(on: boolean) {
+  if (on) window.localStorage.setItem(WEB_PUNCH_KEY, "1");
+  else window.localStorage.removeItem(WEB_PUNCH_KEY);
+}
+
 /**
  * Verifies email/password against Supabase Auth WITHOUT using the shared
  * `supabase` client — a raw call to GoTrue's own REST endpoint, so nothing
@@ -99,7 +111,8 @@ async function callGuard(token: string, lat: number | null, lng: number | null):
 /**
  * Verifies the password, then runs the office IP/geofence/VPN gate — all
  * before any session is created. Resolves with the GPS coordinates to use
- * for the auto check-in that follows (null if none were needed/available),
+ * for the auto check-in that follows (null coordinates if none were needed),
+ * or null when Web Access is off and nobody should be checked in,
  * or throws an Error whose message is meant to be shown to the user
  * directly. Only on success should the caller go on to call the real
  * supabase.auth.signInWithPassword().
@@ -107,13 +120,13 @@ async function callGuard(token: string, lat: number | null, lng: number | null):
 export async function enforceWebLoginRestrictions(
   email: string,
   password: string
-): Promise<{ lat: number | null; lng: number | null }> {
+): Promise<{ lat: number | null; lng: number | null } | null> {
   const token = await verifyPasswordOnly(email, password);
 
   let result = await callGuard(token, null, null);
 
   if (result.skipped) {
-    return { lat: null, lng: null };
+    return null;
   }
 
   if (!result.ok && result.reason === "location_denied") {

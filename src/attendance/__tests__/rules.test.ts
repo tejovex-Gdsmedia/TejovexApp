@@ -1,6 +1,8 @@
 import {
+  datesBetween,
   dayStatus,
   distanceMeters,
+  firstWorkDate,
   isValidPunchMethod,
   isWithinOfficeRadius,
   istDate,
@@ -271,5 +273,19 @@ describe("dayStatus", () => {
         checkOutAt: null,
       })
     ).toBe("present");
+  });
+});
+
+describe("datesBetween", () => {
+  it("includes both ends and crosses months", () => {
+    expect(datesBetween("2026-11-29", "2026-12-01")).toEqual(["2026-11-29", "2026-11-30", "2026-12-01"]);
+  });
+});
+
+describe("firstWorkDate", () => {
+  it("prefers the joining date, then the IST day the account was made", () => {
+    expect(firstWorkDate("2026-01-05", "2026-12-01T00:00:00Z")).toBe("2026-01-05");
+    expect(firstWorkDate(null, "2026-12-01T20:00:00Z")).toBe("2026-12-02");
+    expect(firstWorkDate(null, null)).toBeNull();
   });
 });

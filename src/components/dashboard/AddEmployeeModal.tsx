@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Modal, View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
+import { isWeb } from "../../constants/layout";
+import { webData } from "../../web/globalStyles";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { colors } from "../../constants/colors";
@@ -78,9 +80,9 @@ export default function AddEmployeeModal({ visible, onClose, onCreated }: AddEmp
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
+    <Modal visible={visible} animationType={isWeb ? "fade" : "slide"} transparent onRequestClose={handleClose}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <View style={styles.sheet} {...webData({ pop: "" })}>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={styles.headerRow}>
               <Text style={styles.title}>{created ? "Employee added" : "Add employee"}</Text>
@@ -175,23 +177,28 @@ export default function AddEmployeeModal({ visible, onClose, onCreated }: AddEmp
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.45)", justifyContent: "flex-end" },
+  backdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: isWeb ? "center" : "flex-end" },
   sheet: {
+    width: "100%",
+    maxWidth: isWeb ? 520 : undefined,
+    alignSelf: "center",
+    borderBottomLeftRadius: isWeb ? 12 : 0,
+    borderBottomRightRadius: isWeb ? 12 : 0,
     backgroundColor: colors.card,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: isWeb ? 12 : 28,
+    borderTopRightRadius: isWeb ? 12 : 28,
     padding: 24,
     maxHeight: "85%",
   },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
-  title: { fontSize: 18, fontWeight: "700", color: colors.text },
+  title: { fontSize: 18, fontWeight: "600", color: colors.text },
   helperText: { fontSize: 13, color: colors.muted, marginBottom: 16, lineHeight: 18 },
   label: { fontSize: 14, fontWeight: "600", color: colors.text, marginTop: 14, marginBottom: 6 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: colors.backgroundAlt,
   },
   chipActive: { backgroundColor: colors.primary },
@@ -201,10 +208,10 @@ const styles = StyleSheet.create({
   spacedBtn: { marginTop: 16 },
   credentialsBox: {
     backgroundColor: colors.backgroundAlt,
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 16,
   },
   credentialRow: { marginBottom: 10 },
   credentialLabel: { fontSize: 12, color: colors.muted, marginBottom: 2 },
-  credentialValue: { fontSize: 15, fontWeight: "700", color: colors.text },
+  credentialValue: { fontSize: 15, fontWeight: "600", color: colors.text },
 });

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { isWeb } from "../../../../src/constants/layout";
+import StatusTabs from "../../../../src/components/StatusTabs";
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../../../../src/context/AuthContext";
 import { colors } from "../../../../src/constants/colors";
 import Screen from "../../../../src/components/layout/Screen";
@@ -119,14 +121,14 @@ export default function ApprovalsScreen() {
   return (
     <Screen edges={["bottom"]}>
       <View style={styles.tabs}>
-        <Pressable style={[styles.tab, tab === "leave" && styles.tabActive]} onPress={() => setTab("leave")}>
-          <Text style={[styles.tabText, tab === "leave" && styles.tabTextActive]}>Leave ({leaveRequests.length})</Text>
-        </Pressable>
-        <Pressable style={[styles.tab, tab === "regularization" && styles.tabActive]} onPress={() => setTab("regularization")}>
-          <Text style={[styles.tabText, tab === "regularization" && styles.tabTextActive]}>
-            Regularization ({regRequests.length})
-          </Text>
-        </Pressable>
+        <StatusTabs
+          tabs={[
+            { key: "leave", label: "Leave", count: leaveRequests.length },
+            { key: "regularization", label: "Regularization", count: regRequests.length },
+          ]}
+          active={tab}
+          onChange={setTab}
+        />
       </View>
 
       {tab === "leave" ? (
@@ -151,7 +153,7 @@ export default function ApprovalsScreen() {
                 <View>
                   <PremiumInput value={comment} onChangeText={setComment} placeholder="Reason (optional)" style={styles.commentInput} />
                   <View style={styles.actionRow}>
-                    <PremiumButton label="Confirm Reject" variant="danger" onPress={() => rejectLeave(item.id)} style={styles.actionButton} />
+                    <PremiumButton label="Confirm reject" variant="danger" onPress={() => rejectLeave(item.id)} style={styles.actionButton} />
                     <PremiumButton label="Cancel" variant="outline" onPress={() => setRejectingId(null)} style={styles.actionButton} />
                   </View>
                 </View>
@@ -186,7 +188,7 @@ export default function ApprovalsScreen() {
                 <View>
                   <PremiumInput value={comment} onChangeText={setComment} placeholder="Reason (optional)" style={styles.commentInput} />
                   <View style={styles.actionRow}>
-                    <PremiumButton label="Confirm Reject" variant="danger" onPress={() => rejectReg(item.id)} style={styles.actionButton} />
+                    <PremiumButton label="Confirm reject" variant="danger" onPress={() => rejectReg(item.id)} style={styles.actionButton} />
                     <PremiumButton label="Cancel" variant="outline" onPress={() => setRejectingId(null)} style={styles.actionButton} />
                   </View>
                 </View>
@@ -214,18 +216,14 @@ export default function ApprovalsScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  tabs: { flexDirection: "row", gap: 8, padding: 20, paddingBottom: 0 },
-  tab: { flex: 1, paddingVertical: 10, borderRadius: 14, backgroundColor: colors.card, alignItems: "center" },
-  tabActive: { backgroundColor: colors.primary },
-  tabText: { color: colors.muted, fontWeight: "600", fontSize: 13 },
-  tabTextActive: { color: colors.white },
-  list: { padding: 20, paddingBottom: 60 },
-  card: { backgroundColor: colors.card, borderRadius: 20, padding: 16, marginBottom: 12 },
+  tabs: { padding: isWeb ? 24 : 16, paddingBottom: 0 },
+  list: { padding: isWeb ? 24 : 16, paddingBottom: 60 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginBottom: 12 },
   cardHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  cardTitle: { fontWeight: "700", color: colors.text, fontSize: 15 },
+  cardTitle: { fontWeight: "600", color: colors.text, fontSize: 15 },
   cardSubtitle: { color: colors.muted, fontSize: 13, marginTop: 4 },
   cardReason: { color: colors.text, fontSize: 13, marginTop: 8 },
   commentInput: { marginTop: 10 },
   actionRow: { flexDirection: "row", gap: 10, marginTop: 14 },
-  actionButton: { flex: 1 },
+  actionButton: isWeb ? { minWidth: 120 } : { flex: 1 },
 });

@@ -1,14 +1,15 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { isWeb } from "../../src/constants/layout";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../src/constants/colors";
 import Screen from "../../src/components/layout/Screen";
 import { useNotifications, NotificationItem } from "../../src/hooks/useNotifications";
+import { goBack } from "../../src/navigation/goBack";
 
 function iconForType(type: NotificationItem["type"]) {
   if (type === "task") return { name: "checkmark-circle-outline" as const, color: colors.primary };
-  if (type === "holiday") return { name: "calendar-outline" as const, color: "#059669" };
-  return { name: "document-text-outline" as const, color: "#7C3AED" };
+  if (type === "holiday") return { name: "calendar-outline" as const, color: colors.success };
+  return { name: "document-text-outline" as const, color: colors.primary };
 }
 
 function formatTimestamp(d: Date): string {
@@ -25,21 +26,26 @@ function formatTimestamp(d: Date): string {
 
 export default function NotificationsScreen() {
   const { notifications, markAllRead } = useNotifications();
-  const router = useRouter();
 
   return (
     <Screen>
-      <View style={styles.pageHeader}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button">
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
-        </Pressable>
-        <Text style={styles.pageTitle}>Notifications</Text>
-        {notifications.length > 0 && (
-          <Pressable onPress={markAllRead} accessibilityRole="button">
-            <Text style={styles.markReadBtn}>Mark all read</Text>
-          </Pressable>
-        )}
-      </View>
+      {isWeb && notifications.length === 0 ? null : (
+        <View style={[styles.pageHeader, isWeb && styles.pageHeaderWeb]}>
+          {isWeb ? null : (
+            <>
+              <Pressable onPress={() => goBack("/(app)/home")} style={styles.backBtn} accessibilityRole="button">
+                <Ionicons name="arrow-back" size={22} color={colors.text} />
+              </Pressable>
+              <Text style={styles.pageTitle}>Notifications</Text>
+            </>
+          )}
+          {notifications.length > 0 && (
+            <Pressable onPress={markAllRead} accessibilityRole="button">
+              <Text style={styles.markReadBtn}>Mark all read</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -75,6 +81,7 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
+  pageHeaderWeb: { justifyContent: "flex-end", backgroundColor: "transparent", borderBottomWidth: 0, paddingBottom: 0 },
   pageHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -86,7 +93,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   backBtn: { padding: 4 },
-  pageTitle: { flex: 1, fontSize: 17, fontWeight: "700", color: colors.text },
+  pageTitle: { flex: 1, fontSize: 17, fontWeight: "600", color: colors.text },
   markReadBtn: { fontSize: 13, color: colors.primary, fontWeight: "600" },
   list: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
   emptyContainer: { flex: 1, justifyContent: "center", alignItems: "center", paddingVertical: 80 },
@@ -108,7 +115,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   itemContent: { flex: 1, gap: 3 },
-  itemTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
+  itemTitle: { fontSize: 14, fontWeight: "600", color: colors.text },
   itemBody: { fontSize: 13, color: colors.muted, lineHeight: 19 },
   itemTime: { fontSize: 11, color: colors.muted, marginTop: 2 },
 });

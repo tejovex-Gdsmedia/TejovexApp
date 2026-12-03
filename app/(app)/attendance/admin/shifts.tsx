@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { webData } from "../../../../src/web/globalStyles";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import DatePicker from "../../../../src/components/ui/DatePicker";
 import { colors } from "../../../../src/constants/colors";
@@ -173,7 +174,7 @@ export default function ShiftsScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <View style={styles.card}>
+          <View style={styles.card} {...webData({ row: "" })}>
             <Pressable onPress={() => openEditForm(item)} style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>{item.name}</Text>
               <Text style={styles.cardSubtitle}>
@@ -205,15 +206,15 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   list: { padding: 20, paddingBottom: 60 },
   headerRow: { marginBottom: 16 },
-  linkText: { color: colors.primary, fontWeight: "700" },
-  form: { backgroundColor: colors.card, borderRadius: 20, padding: 16, marginTop: 10 },
+  linkText: { color: colors.primary, fontWeight: "600" },
+  form: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginTop: 10 },
   input: { marginBottom: 10 },
   timeRow: { flexDirection: "row", gap: 10, marginBottom: 10 },
   half: { flex: 1 },
-  dateChip: { backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  dateChip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 12 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13, textAlign: "center" },
-  card: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: colors.card, borderRadius: 20, padding: 14, marginBottom: 10 },
-  cardTitle: { fontWeight: "700", color: colors.text },
+  card: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
+  cardTitle: { fontWeight: "600", color: colors.text },
   cardSubtitle: { color: colors.muted, fontSize: 13, marginTop: 4 },
   deleteText: { color: colors.danger, fontWeight: "600" },
 });
