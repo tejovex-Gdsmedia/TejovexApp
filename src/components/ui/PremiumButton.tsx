@@ -9,6 +9,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { colors } from "../../constants/colors";
+import { webData } from "../../web/globalStyles";
 
 interface PremiumButtonProps {
   label: string;
@@ -46,6 +47,7 @@ export default function PremiumButton({
         onPressIn={pressIn}
         onPressOut={pressOut}
         disabled={disabled || loading}
+        {...webData({ hover: isDanger ? "danger" : isOutline ? "quiet" : "primary" })}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
         style={[
@@ -76,32 +78,25 @@ export default function PremiumButton({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 50,
-    borderRadius: 999,
+    minHeight: 44,
+    borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 24,
   },
-  primary: {
-    backgroundColor: colors.primary,
-    shadowColor: colors.primary,
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-  },
+  primary: { backgroundColor: colors.primary },
   outline: {
     backgroundColor: colors.card,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
   },
   danger: {
     backgroundColor: colors.card,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.danger,
   },
   disabled: { opacity: 0.6 },
-  label: { color: colors.white, fontSize: 16, fontWeight: "700" },
-  outlineLabel: { color: colors.primary },
+  label: { color: colors.white, fontSize: 14, fontWeight: "600" },
+  outlineLabel: { color: colors.text },
   dangerLabel: { color: colors.danger },
 });

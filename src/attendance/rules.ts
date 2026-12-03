@@ -62,6 +62,20 @@ export function istDate(date: Date = new Date()): string {
   return `${shifted.getUTCFullYear()}-${pad2(shifted.getUTCMonth() + 1)}-${pad2(shifted.getUTCDate())}`;
 }
 
+/** Every "YYYY-MM-DD" from `from` to `to`, both included. */
+export function datesBetween(from: string, to: string): string[] {
+  const dates: string[] = [];
+  for (let t = Date.parse(from); t <= Date.parse(to); t += 24 * 60 * MS_PER_MINUTE) {
+    dates.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
+/** The first day someone can be marked absent: their joining date, else the day their account was made. */
+export function firstWorkDate(dateOfJoining?: string | null, createdAt?: string | null): string | null {
+  return dateOfJoining ?? (createdAt ? istDate(new Date(createdAt)) : null);
+}
+
 /** Minutes since midnight IST for a given instant (0–1439). */
 export function istMinutesOfDay(date: Date): number {
   const shifted = toIstShifted(date);

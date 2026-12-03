@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { isWeb } from "../../../src/constants/layout";
 import {
   ActivityIndicator,
   Image,
@@ -7,7 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../src/constants/colors";
@@ -19,6 +20,7 @@ import { logAttendanceAttempt, recordPunch } from "../../../src/attendance/api";
 import { queuePunch } from "../../../src/attendance/offlineQueue";
 import { getCurrentLocation } from "../../../src/attendance/verification";
 import { verifyFace } from "../../../src/attendance/faceApi";
+import { goBack } from "../../../src/navigation/goBack";
 
 type Step = "camera" | "preview" | "verifying";
 
@@ -36,7 +38,6 @@ async function logAttemptSafely(type: "check_in" | "check_out", reason: string) 
 }
 
 export default function FaceVerifyScreen() {
-  const router = useRouter();
   const { type: typeParam } = useLocalSearchParams<{ type?: string }>();
   const punchType: "check_in" | "check_out" = typeParam === "check_out" ? "check_out" : "check_in";
   const isCheckOut = punchType === "check_out";
@@ -106,7 +107,7 @@ export default function FaceVerifyScreen() {
           setDialog({
             title: isCheckOut ? "Checked out" : "Checked in",
             message: `Your ${isCheckOut ? "check-out" : "check-in"} has been recorded.`,
-            onOk: () => router.back(),
+            onOk: () => goBack("/(app)/attendance"),
           });
         } else {
           const message = punchResult.message ?? "Please try again.";
@@ -120,7 +121,7 @@ export default function FaceVerifyScreen() {
           setDialog({
             title: "Saved offline",
             message: `We couldn't reach the server — your ${isCheckOut ? "check-out" : "check-in"} will be sent once you're back online.`,
-            onOk: () => router.back(),
+            onOk: () => goBack("/(app)/attendance"),
           });
         } catch (queueErr) {
           logError("queuePunch", queueErr);
@@ -155,13 +156,15 @@ export default function FaceVerifyScreen() {
   return (
     <Screen edges={["bottom"]}>
       {/* Header */}
+      {isWeb ? null : (
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable onPress={() => goBack("/(app)/attendance")} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.title}>{isCheckOut ? "Face Check-Out" : "Face Check-In"}</Text>
         <View style={{ width: 40 }} />
       </View>
+      )}
 
       {step === "camera" && (
         <>
@@ -223,9 +226,9 @@ export default function FaceVerifyScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 10 },
   backBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 17, fontWeight: "700", color: colors.text },
+  title: { fontSize: 17, fontWeight: "600", color: colors.text },
   hint: { fontSize: 14, color: colors.muted, textAlign: "center", marginHorizontal: 24, marginBottom: 12 },
-  camera: { flex: 1, marginHorizontal: 16, borderRadius: 24, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  camera: { flex: 1, marginHorizontal: 16, borderRadius: 12, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   oval: {
     width: 220, height: 290,
     borderRadius: 110,
@@ -240,15 +243,15 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center",
   },
   captureInner: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.primary },
-  preview: { flex: 1, marginHorizontal: 16, borderRadius: 24 },
+  preview: { flex: 1, marginHorizontal: 16, borderRadius: 12 },
   previewActions: { flexDirection: "row", gap: 12, padding: 20, paddingBottom: 32 },
-  actionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 16 },
+  actionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 8 },
   retakeBtn: { backgroundColor: colors.backgroundAlt, borderWidth: 1, borderColor: colors.border },
-  retakeText: { fontSize: 15, fontWeight: "700", color: colors.primary },
+  retakeText: { fontSize: 15, fontWeight: "600", color: colors.primary },
   confirmBtn: { backgroundColor: colors.primary },
-  confirmText: { fontSize: 15, fontWeight: "700", color: colors.white },
+  confirmText: { fontSize: 15, fontWeight: "600", color: colors.white },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 16 },
   permText: { fontSize: 15, color: colors.text, textAlign: "center" },
-  permBtn: { backgroundColor: colors.primary, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 14 },
-  permBtnText: { color: colors.white, fontWeight: "700", fontSize: 15 },
+  permBtn: { backgroundColor: colors.primary, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 },
+  permBtnText: { color: colors.white, fontWeight: "600", fontSize: 15 },
 });

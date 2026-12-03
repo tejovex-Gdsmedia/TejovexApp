@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { colors } from "../../../../src/constants/colors";
+import { isWeb } from "../../../../src/constants/layout";
+import { webData } from "../../../../src/web/globalStyles";
+import StatStrip from "../../../../src/components/StatStrip";
+import Avatar from "../../../../src/components/ui/Avatar";
 import Screen from "../../../../src/components/layout/Screen";
+import { pageRefresh } from "../../../../src/components/ui/pageRefresh";
 import { DAY_STATUS_COLORS } from "../../../../src/attendance/components/StatusBadge";
 import { DAY_STATUS_LABELS, DayStatus, dayStatus, istDate } from "../../../../src/attendance/rules";
 import {
@@ -20,6 +25,7 @@ import { EmptyState, ErrorState } from "../../../../src/attendance/components/St
 export default function AttendanceDashboardScreen() {
   const allowed = useRequireAttendanceAdmin();
   const router = useRouter();
+  const wide = useWindowDimensions().width >= 800;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -124,54 +130,65 @@ export default function AttendanceDashboardScreen() {
     <Screen edges={["bottom"]}>
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={pageRefresh(refreshing, onRefresh)}
       >
-        <View style={styles.tiles}>
-          {(Object.keys(counts) as DayStatus[]).map((status) => (
-            <View key={status} style={styles.tile}>
-              <Text style={[styles.tileValue, { color: DAY_STATUS_COLORS[status] }]}>{counts[status]}</Text>
-              <Text style={styles.tileLabel}>{status === "holiday_weekend" ? "Non-working" : DAY_STATUS_LABELS[status]}</Text>
+        <StatStrip
+          stats={(Object.keys(counts) as DayStatus[]).map((status) => ({
+            label: status === "holiday_weekend" ? "Non-working" : DAY_STATUS_LABELS[status],
+            value: counts[status],
+            color: counts[status] > 0 ? DAY_STATUS_COLORS[status] : colors.muted,
+          }))}
+        />
+
+        <View style={[styles.columns, wide && styles.columnsWide]}>
+          <View style={[styles.card, wide && styles.flex]}>
+            <Text style={styles.cardTitle}>Not checked in yet ({notCheckedIn.length})</Text>
+            {notCheckedIn.length === 0 ? (
+              <EmptyState icon="checkmark-circle-outline" message="Everyone has checked in." />
+            ) : (
+              notCheckedIn.map((e) => (
+                <View key={e.id} style={styles.row}>
+                  <Avatar name={e.fullName} size={28} />
+                  <Text style={styles.rowText}>{e.fullName}</Text>
+                </View>
+              ))
+            )}
+          </View>
+
+          <View style={[styles.card, wide && styles.flex]}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardTitle}>Blocked attempts today</Text>
+              <Pressable
+                onPress={() => router.push("/(app)/attendance/admin/blocked-attempts")}
+                accessibilityRole="link"
+                hitSlop={8}
+                {...webData({ hover: "link" })}
+              >
+                <Text style={styles.linkText}>View all</Text>
+              </Pressable>
             </View>
-          ))}
+            {attempts.length === 0 ? (
+              <EmptyState icon="shield-checkmark-outline" message="No blocked attempts today." />
+            ) : (
+              attempts.slice(0, 5).map((a) => (
+                <View key={a.id} style={styles.row}>
+                  <Text style={[styles.rowText, styles.flex]}>{a.userName ?? "Unknown"}</Text>
+                  <Text style={styles.rowSubtext}>{a.reason.replace(/_/g, " ")}</Text>
+                </View>
+              ))
+            )}
+          </View>
         </View>
 
-        <Text style={styles.sectionHeader}>Not Yet Checked In ({notCheckedIn.length})</Text>
-        {notCheckedIn.length === 0 ? (
-          <EmptyState icon="checkmark-circle-outline" message="Everyone has checked in." />
-        ) : (
-          notCheckedIn.map((e) => (
-            <View key={e.id} style={styles.row}>
-              <Text style={styles.rowText}>{e.fullName}</Text>
-            </View>
-          ))
-        )}
-
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionHeader}>Blocked Attempts Today</Text>
-          <Pressable onPress={() => router.push("/(app)/attendance/admin/blocked-attempts")}>
-            <Text style={styles.linkText}>View all</Text>
-          </Pressable>
-        </View>
-        {attempts.length === 0 ? (
-          <EmptyState icon="shield-checkmark-outline" message="No blocked attempts today." />
-        ) : (
-          attempts.slice(0, 5).map((a) => (
-            <View key={a.id} style={styles.row}>
-              <Text style={styles.rowText}>{a.userName ?? "Unknown"}</Text>
-              <Text style={styles.rowSubtext}>{a.reason.replace(/_/g, " ")}</Text>
-            </View>
-          ))
-        )}
-
-        <View style={styles.adminLinks}>
+        <View style={styles.links}>
           <AdminLink label="Approvals" onPress={() => router.push("/(app)/attendance/admin/approvals")} />
           <AdminLink label="Employees" onPress={() => router.push("/(app)/attendance/admin/employees")} />
           <AdminLink label="Offices" onPress={() => router.push("/(app)/attendance/admin/offices")} />
           <AdminLink label="Shifts" onPress={() => router.push("/(app)/attendance/admin/shifts")} />
           <AdminLink label="Calendar" onPress={() => router.push("/(app)/attendance/admin/calendar")} />
-          <AdminLink label="Leave Types" onPress={() => router.push("/(app)/attendance/admin/leave-types")} />
+          <AdminLink label="Leave types" onPress={() => router.push("/(app)/attendance/admin/leave-types")} />
           <AdminLink label="Reports" onPress={() => router.push("/(app)/attendance/admin/reports")} />
-          <AdminLink label="Audit Log" onPress={() => router.push("/(app)/attendance/admin/audit-log")} />
+          <AdminLink label="Audit log" onPress={() => router.push("/(app)/attendance/admin/audit-log")} />
         </View>
       </ScrollView>
     </Screen>
@@ -180,27 +197,34 @@ export default function AttendanceDashboardScreen() {
 
 function AdminLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable style={styles.adminLink} onPress={onPress}>
+    <Pressable style={styles.adminLink} onPress={onPress} accessibilityRole="button" {...webData({ hover: "quiet" })}>
       <Text style={styles.adminLinkText}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 60 },
+  content: { padding: isWeb ? 24 : 16, paddingBottom: 60, gap: 20 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: { backgroundColor: colors.card, borderRadius: 20, padding: 14, minWidth: "30%", flexGrow: 1, alignItems: "center" },
-  tileValue: { fontSize: 24, fontWeight: "700" },
-  tileLabel: { fontSize: 12, color: colors.muted, marginTop: 4, textAlign: "center" },
-  sectionHeader: { fontSize: 17, fontWeight: "700", color: colors.text, marginTop: 24, marginBottom: 8 },
-  sectionHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 24, marginBottom: 8 },
-  linkText: { color: colors.primary, fontWeight: "600" },
-  row: { backgroundColor: colors.card, borderRadius: 20, padding: 12, marginBottom: 8 },
-  rowText: { color: colors.text, fontWeight: "600" },
-  rowSubtext: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  emptyText: { color: colors.muted, fontSize: 13 },
-  adminLinks: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 28 },
-  adminLink: { backgroundColor: colors.primary, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12 },
-  adminLinkText: { color: colors.white, fontWeight: "700" },
+  columns: { gap: 20 },
+  columnsWide: { flexDirection: "row", alignItems: "flex-start" },
+  flex: { flex: 1, minWidth: 0 },
+  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 16 },
+  cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  cardTitle: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, marginBottom: 6 },
+  linkText: { color: colors.primary, fontSize: 13, fontWeight: "600" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
+  rowText: { fontSize: 14, lineHeight: 20, color: colors.text },
+  rowSubtext: { color: colors.muted, fontSize: 13 },
+  links: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  adminLink: {
+    minHeight: 40,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.card,
+  },
+  adminLinkText: { color: colors.text, fontSize: 13, fontWeight: "600" },
 });

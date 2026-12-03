@@ -1,12 +1,14 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { useIsDesktopWeb } from "../../constants/layout";
+import { webData } from "../../web/globalStyles";
 import { NotificationItem } from "../../hooks/useNotifications";
 
 function iconForType(type: NotificationItem["type"]) {
   if (type === "task") return { name: "checkmark-circle-outline" as const, color: colors.primary };
-  if (type === "holiday") return { name: "calendar-outline" as const, color: "#059669" };
-  return { name: "document-text-outline" as const, color: "#7C3AED" };
+  if (type === "holiday") return { name: "calendar-outline" as const, color: colors.success };
+  return { name: "document-text-outline" as const, color: colors.warning };
 }
 
 function formatTimestamp(d: Date): string {
@@ -36,17 +38,18 @@ export default function NotificationsPanel({
   onMarkAllRead,
   onViewAll,
 }: NotificationsPanelProps) {
+  const desktop = useIsDesktopWeb();
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={desktop ? "none" : "slide"}
       onRequestClose={onClose}
     >
-      <View style={styles.overlayContainer}>
+      <View style={[styles.overlayContainer, desktop && styles.overlayDesktop]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
+        <View style={[styles.sheet, desktop && styles.popover]} {...(desktop ? webData({ pop: "" }) : {})}>
+          {desktop ? null : <View style={styles.handle} />}
 
           <View style={styles.header}>
             <Text style={styles.title}>Notifications</Text>
@@ -66,7 +69,7 @@ export default function NotificationsPanel({
               accessibilityRole="button"
               accessibilityLabel="Mark all as read"
             >
-              <Text style={styles.actionText}>Mark as read</Text>
+              <Text style={styles.actionText}>Mark all as read</Text>
             </Pressable>
             <View style={styles.actionDivider} />
             <Pressable
@@ -129,11 +132,27 @@ export default function NotificationsPanel({
 const styles = StyleSheet.create({
   overlayContainer: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: colors.scrim,
     justifyContent: "flex-end",
   },
+  // Desktop: a popover under the bell instead of a bottom sheet.
+  overlayDesktop: { backgroundColor: "transparent", justifyContent: "flex-start", alignItems: "flex-end" },
+  popover: {
+    width: 380,
+    marginTop: 60,
+    marginRight: 24,
+    maxHeight: 520,
+    paddingBottom: 0,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: colors.primaryDeep,
+    shadowOpacity: 0.16,
+    shadowRadius: 32,
+    shadowOffset: { width: 0, height: 12 },
+  },
   sheet: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.card,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: "80%",
@@ -157,7 +176,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  title: { fontSize: 17, fontWeight: "700", color: colors.text },
+  title: { fontSize: 17, fontWeight: "600", color: colors.text },
   closeBtn: { padding: 6 },
   actions: {
     flexDirection: "row",
@@ -195,7 +214,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   itemContent: { flex: 1, gap: 2 },
-  itemTitle: { fontSize: 13, fontWeight: "700", color: colors.text },
+  itemTitle: { fontSize: 13, fontWeight: "600", color: colors.text },
   itemBody: { fontSize: 13, color: colors.muted, lineHeight: 18 },
   itemTime: { fontSize: 11, color: colors.muted, marginTop: 2 },
 });

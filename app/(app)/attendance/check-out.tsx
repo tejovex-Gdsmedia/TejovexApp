@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isWeb } from "../../../src/constants/layout";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,6 +11,7 @@ import { useAuth } from "../../../src/context/AuthContext";
 import { logAttendanceAttempt, recordPunch } from "../../../src/attendance/api";
 import { queuePunch } from "../../../src/attendance/offlineQueue";
 import { getCurrentLocation, authenticateBiometric, confirmDeviceBindingIfNeeded, getBiometricAvailability, BiometricAvailability } from "../../../src/attendance/verification";
+import { goBack } from "../../../src/navigation/goBack";
 
 function logError(context: string, err: unknown) {
   const e = err as { name?: string; message?: string; code?: string; stack?: string } | null | undefined;
@@ -81,7 +83,7 @@ export default function CheckOutScreen() {
       try {
         const punchResult = await recordPunch({ type: "check_out", lat: location.lat, lng: location.lng, method: "biometric", deviceId: bind.deviceId });
         if (punchResult.ok) {
-          setDialog({ title: "Checked out", message: "Your check-out has been recorded.", onOk: () => router.back() });
+          setDialog({ title: "Checked out", message: "Your check-out has been recorded.", onOk: () => goBack("/(app)/attendance") });
         } else {
           const message = punchResult.message ?? "Please try again.";
           setErrorMessage(message);
@@ -91,7 +93,7 @@ export default function CheckOutScreen() {
         logError("recordPunch", err);
         try {
           await queuePunch({ type: "check_out", lat: location.lat, lng: location.lng, method: "biometric", deviceId: bind.deviceId });
-          setDialog({ title: "Saved offline", message: "We couldn't reach the server — your check-out will be sent once you're back online.", onOk: () => router.back() });
+          setDialog({ title: "Saved offline", message: "We couldn't reach the server — your check-out will be sent once you're back online.", onOk: () => goBack("/(app)/attendance") });
         } catch (queueErr) {
           logError("queuePunch", queueErr);
           setErrorMessage("Could not reach the server or save your check-out offline. Please try again.");
@@ -163,7 +165,9 @@ export default function CheckOutScreen() {
       <Screen>
         <View style={styles.center}>
           <Text style={styles.message}>
-            Set up fingerprint or Face Unlock in your phone settings to mark attendance. Contact HR if you cannot.
+            {isWeb
+              ? "Open Tejovex on your phone to check out. It needs your fingerprint or Face Unlock, which this browser can't use."
+              : "Set up fingerprint or Face Unlock in your phone settings to mark attendance. Contact HR if you cannot."}
           </Text>
         </View>
       </Screen>
@@ -218,18 +222,18 @@ const styles = StyleSheet.create({
   container: { flex: 1, padding: 20 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   message: { fontSize: 16, color: colors.text, textAlign: "center" },
-  heading: { fontSize: 22, fontWeight: "700", color: colors.text, marginTop: 12 },
+  heading: { fontSize: 22, fontWeight: "600", color: colors.text, marginTop: 12 },
   subheading: { fontSize: 14, color: colors.muted, marginTop: 6, marginBottom: 24 },
   verifyButton: {
     minHeight: 130,
-    borderRadius: 24,
+    borderRadius: 8,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     marginTop: 8,
   },
-  verifyButtonLabel: { color: colors.white, fontWeight: "700", fontSize: 17 },
+  verifyButtonLabel: { color: colors.white, fontWeight: "600", fontSize: 17 },
   verifyButtonSub: { color: colors.white, fontSize: 13, opacity: 0.8 },
   faceButton: {
     flexDirection: "row",
@@ -238,11 +242,11 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 14,
     paddingVertical: 16,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1.5,
     borderColor: colors.primary,
     backgroundColor: colors.backgroundAlt,
   },
-  faceButtonLabel: { color: colors.primary, fontWeight: "700", fontSize: 16 },
+  faceButtonLabel: { color: colors.primary, fontWeight: "600", fontSize: 16 },
   errorText: { color: colors.danger, fontSize: 13, textAlign: "center", marginTop: 16, lineHeight: 18 },
 });

@@ -13,7 +13,9 @@ import {
   EmployeeRow,
   EmploymentType,
   Gender,
+  BankDetails,
   IdentityDocs,
+  JoiningDetails,
   MaritalStatus,
   LeaveBalanceRow,
   LeaveRequestRow,
@@ -611,6 +613,56 @@ export async function upsertIdentityDocs(
   if (error) throw new Error(error.message);
 }
 
+// --- Joining form (see add_joining_form.sql) ---
+
+export async function fetchJoiningDetails(): Promise<JoiningDetails[]> {
+  const { data, error } = await supabase
+    .from("employee_joining_details")
+    .select(
+      "user_id, personal_email, address, emergency_name, emergency_relation, emergency_phone, submitted_at, profiles(full_name, role, phone, whatsapp_number, date_of_birth, gender, marital_status)"
+    )
+    .eq("company_id", currentCompanyId)
+    .order("submitted_at", { ascending: false });
+  if (error) throw error;
+  type Row = Record<string, string> & { profiles: Record<string, string | null> | null };
+  return (data as unknown as Row[]).map((row) => ({
+    userId: row.user_id,
+    fullName: row.profiles?.full_name ?? "Unknown",
+    role: row.profiles?.role ?? "employee",
+    phone: row.profiles?.phone ?? null,
+    whatsappNumber: row.profiles?.whatsapp_number ?? null,
+    dateOfBirth: row.profiles?.date_of_birth ?? null,
+    gender: row.profiles?.gender ?? null,
+    maritalStatus: row.profiles?.marital_status ?? null,
+    personalEmail: row.personal_email,
+    address: row.address,
+    emergencyName: row.emergency_name,
+    emergencyRelation: row.emergency_relation,
+    emergencyPhone: row.emergency_phone,
+    submittedAt: row.submitted_at,
+  }));
+}
+
+/** HR only: anyone else gets null back. */
+export async function fetchBankDetails(userId: string): Promise<BankDetails | null> {
+  const { data, error } = await supabase
+    .from("employee_bank_details")
+    .select("account_holder, account_number, ifsc")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data && { accountHolder: data.account_holder, accountNumber: data.account_number, ifsc: data.ifsc };
+}
+
+/** Replaces the employee's password with a temporary one and returns it. */
+export async function resetEmployeeLogin(
+  userId: string
+): Promise<{ email: string; password: string; emailed: boolean }> {
+  const { data, error } = await supabase.functions.invoke("reset-employee-login", { body: { user_id: userId } });
+  if (error || !data?.ok) throw new Error(data?.message ?? "Could not reset the login. Please try again.");
+  return data;
+}
+
 // HR/manager-only (enforced server-side by enforce_profile_contact_update(),
 // see add_manager_hierarchy.sql): assigns which manager an employee reports
 // to, for the home screen's "Reportees" list.
@@ -720,10 +772,14 @@ export async function updateEmployeeSettings(
   if (patch.officeId !== undefined) payload.office_id = patch.officeId;
   if (patch.shiftId !== undefined) payload.shift_id = patch.shiftId;
   if (patch.isActive !== undefined) payload.is_active = patch.isActive;
-  const { error } = await supabase
+  // Not an upsert: the table has no insert policy, so the database refuses one.
+  const { data, error } = await supabase
     .from("attendance_settings")
-    .upsert({ user_id: userId, ...payload }, { onConflict: "user_id" });
+    .update(payload)
+    .eq("user_id", userId)
+    .select("user_id");
   if (error) throw new Error(error.message);
+  if (data.length === 0) throw new Error("These settings could not be changed.");
 }
 
 // --- Admin: dashboard ---

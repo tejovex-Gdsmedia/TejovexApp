@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   ScrollView,
 } from "react-native";
+import { isWeb } from "../../constants/layout";
+import { webData } from "../../web/globalStyles";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
 import { PickedFile } from "../../types/task";
@@ -48,7 +50,7 @@ export default function CompletionModal({ visible, onClose, onSubmit }: Props) {
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={isWeb ? "fade" : "slide"}
       onRequestClose={onClose}
       statusBarTranslucent
     >
@@ -57,13 +59,13 @@ export default function CompletionModal({ visible, onClose, onSubmit }: Props) {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={styles.sheet}>
+        <View style={styles.sheet} {...webData({ pop: "" })}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerText}>
-              <Text style={styles.title}>Tasks Update</Text>
+              <Text style={styles.title}>Complete task</Text>
               <Text style={styles.subtitle}>
-                Please add a note before marking the task as Completed
+                Please add a note before marking this task complete
               </Text>
             </View>
             <Pressable
@@ -110,7 +112,7 @@ export default function CompletionModal({ visible, onClose, onSubmit }: Props) {
               {loading ? (
                 <ActivityIndicator color={colors.white} />
               ) : (
-                <Text style={styles.submitText}>Update Task</Text>
+                <Text style={styles.submitText}>Complete task</Text>
               )}
             </Pressable>
           </ScrollView>
@@ -121,15 +123,20 @@ export default function CompletionModal({ visible, onClose, onSubmit }: Props) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: "flex-end" },
+  overlay: { flex: 1, justifyContent: isWeb ? "center" : "flex-end" },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: colors.scrim,
   },
   sheet: {
+    width: "100%",
+    maxWidth: isWeb ? 520 : undefined,
+    alignSelf: "center",
+    borderBottomLeftRadius: isWeb ? 12 : 0,
+    borderBottomRightRadius: isWeb ? 12 : 0,
     backgroundColor: colors.card,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: isWeb ? 12 : 20,
+    borderTopRightRadius: isWeb ? 12 : 20,
     padding: 20,
     paddingBottom: Platform.OS === "ios" ? 36 : 24,
     maxHeight: "80%",
@@ -141,11 +148,11 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   headerText: { flex: 1, marginRight: 12 },
-  title: { fontSize: 17, fontWeight: "700", color: colors.text },
+  title: { fontSize: 17, fontWeight: "600", color: colors.text },
   subtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
   input: {
     backgroundColor: colors.background,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 12,
@@ -156,7 +163,7 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     backgroundColor: colors.status.complete,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 14,
     alignItems: "center",
     marginTop: 16,
@@ -164,5 +171,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   submitBtnDisabled: { opacity: 0.6 },
-  submitText: { color: colors.white, fontSize: 16, fontWeight: "700" },
+  submitText: { color: colors.white, fontSize: 16, fontWeight: "600" },
 });

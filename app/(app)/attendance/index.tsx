@@ -1,9 +1,11 @@
 import { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useAuth } from "../../../src/context/AuthContext";
-import { colors } from "../../../src/constants/colors";
+import { isWeb } from "../../../src/constants/layout";
+import StatusTabs from "../../../src/components/StatusTabs";
 import Screen from "../../../src/components/layout/Screen";
+import { pageRefresh } from "../../../src/components/ui/pageRefresh";
 import { useTodayAttendance } from "../../../src/attendance/hooks";
 import TodayTab from "../../../src/attendance/components/TodayTab";
 import HistoryTab from "../../../src/attendance/components/HistoryTab";
@@ -44,18 +46,13 @@ export default function AttendanceScreen() {
 
   return (
     <Screen edges={["bottom"]}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.segmentScroll} contentContainerStyle={styles.segmentContent}>
-        {TABS.map((t) => (
-          <Pressable key={t.key} onPress={() => setTab(t.key)} style={[styles.segment, tab === t.key && styles.segmentActive]}>
-            <Text style={[styles.segmentText, tab === t.key && styles.segmentTextActive]}>{t.label}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-
       <ScrollView
         contentContainerStyle={styles.body}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={pageRefresh(refreshing, onRefresh)}
       >
+        <View style={styles.tabs}>
+          <StatusTabs tabs={TABS} active={tab} onChange={setTab} />
+        </View>
         {tab === "today" && <TodayTab attendance={attendance} />}
         {tab === "history" && <HistoryTab userId={profile.id} shift={attendance.shift} />}
         {tab === "regularize" && <RegularizeTab userId={profile.id} />}
@@ -67,11 +64,6 @@ export default function AttendanceScreen() {
 }
 
 const styles = StyleSheet.create({
-  segmentScroll: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: colors.border },
-  segmentContent: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
-  segment: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.backgroundAlt, minHeight: 40 },
-  segmentActive: { backgroundColor: colors.primary },
-  segmentText: { color: colors.muted, fontWeight: "700", fontSize: 13 },
-  segmentTextActive: { color: colors.white },
-  body: { padding: 20, paddingBottom: 60 },
+  tabs: { marginBottom: 20 },
+  body: { padding: isWeb ? 24 : 16, paddingBottom: 60 },
 });

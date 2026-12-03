@@ -4,7 +4,8 @@ import DatePicker from "../../components/ui/DatePicker";
 import { colors } from "../../constants/colors";
 import { DayStatusBadge } from "./StatusBadge";
 import { EmptyState, ErrorState } from "./StateViews";
-import { dayStatus, istDate } from "../rules";
+import { datesBetween, dayStatus, istDate } from "../rules";
+import { useAuth } from "../../context/AuthContext";
 import { fetchCalendarDaysInRange, fetchMyLeaveRequests, fetchPunchHistory } from "../api";
 import { CalendarDay, Punch, Shift } from "../types";
 
@@ -16,21 +17,6 @@ function addDays(date: Date, days: number): Date {
   return d;
 }
 
-function toDateString(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function enumerateDates(from: string, to: string): string[] {
-  const dates: string[] = [];
-  let cursor = new Date(`${from}T00:00:00`);
-  const end = new Date(`${to}T00:00:00`);
-  while (cursor <= end) {
-    dates.push(toDateString(cursor));
-    cursor = addDays(cursor, 1);
-  }
-  return dates;
-}
-
 interface HistoryRow {
   date: string;
   punch: Punch | null;
@@ -38,6 +24,7 @@ interface HistoryRow {
 }
 
 export default function HistoryTab({ userId, shift }: { userId: string; shift: Shift | null }) {
+  const joinedOn = useAuth().profile?.joinedOn;
   const [rangeMode, setRangeMode] = useState<RangeMode>("week");
   const [customFrom, setCustomFrom] = useState(addDays(new Date(), -7));
   const [customTo, setCustomTo] = useState(new Date());
@@ -48,9 +35,9 @@ export default function HistoryTab({ userId, shift }: { userId: string; shift: S
   const [rows, setRows] = useState<HistoryRow[]>([]);
 
   const { from, to } = useMemo(() => {
-    if (rangeMode === "week") return { from: toDateString(addDays(new Date(), -7)), to: toDateString(new Date()) };
-    if (rangeMode === "month") return { from: toDateString(addDays(new Date(), -30)), to: toDateString(new Date()) };
-    return { from: toDateString(customFrom), to: toDateString(customTo) };
+    if (rangeMode === "week") return { from: istDate(addDays(new Date(), -7)), to: istDate(new Date()) };
+    if (rangeMode === "month") return { from: istDate(addDays(new Date(), -30)), to: istDate(new Date()) };
+    return { from: istDate(customFrom), to: istDate(customTo) };
   }, [rangeMode, customFrom, customTo]);
 
   const load = useCallback(async () => {
@@ -69,7 +56,8 @@ export default function HistoryTab({ userId, shift }: { userId: string; shift: S
       const approvedLeaves = leaveRequests.filter((r) => r.status === "approved");
       const isOnApprovedLeave = (date: string) => approvedLeaves.some((r) => date >= r.fromDate && date <= r.toDate);
 
-      const built = enumerateDates(from, effectiveTo)
+      const built = datesBetween(from, effectiveTo)
+        .filter((date) => punchByDate.has(date) || !joinedOn || date >= joinedOn)
         .map((date): HistoryRow => {
           const punch = punchByDate.get(date) ?? null;
           return {
@@ -92,7 +80,7 @@ export default function HistoryTab({ userId, shift }: { userId: string; shift: S
     } finally {
       setLoading(false);
     }
-  }, [userId, from, to, shift]);
+  }, [userId, from, to, shift, joinedOn]);
 
   useEffect(() => {
     load().catch(() => setError(true));
@@ -113,10 +101,10 @@ export default function HistoryTab({ userId, shift }: { userId: string; shift: S
       {rangeMode === "custom" && (
         <View style={styles.customRange}>
           <Pressable style={styles.dateChip} onPress={() => setPickerTarget("from")}>
-            <Text style={styles.dateChipText}>From {toDateString(customFrom)}</Text>
+            <Text style={styles.dateChipText}>From {istDate(customFrom)}</Text>
           </Pressable>
           <Pressable style={styles.dateChip} onPress={() => setPickerTarget("to")}>
-            <Text style={styles.dateChipText}>To {toDateString(customTo)}</Text>
+            <Text style={styles.dateChipText}>To {istDate(customTo)}</Text>
           </Pressable>
         </View>
       )}
@@ -146,8 +134,8 @@ export default function HistoryTab({ userId, shift }: { userId: string; shift: S
             <View>
               <Text style={styles.historyDate}>{row.date}</Text>
               <Text style={styles.historyTimes}>
-                {row.punch?.checkInAt ? new Date(row.punch.checkInAt).toLocaleTimeString() : "—"} –{" "}
-                {row.punch?.checkOutAt ? new Date(row.punch.checkOutAt).toLocaleTimeString() : "—"}
+                {row.punch?.checkInAt ? new Date(row.punch.checkInAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "—"} –{" "}
+                {row.punch?.checkOutAt ? new Date(row.punch.checkOutAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "—"}
               </Text>
             </View>
             <DayStatusBadge status={row.status} />
@@ -160,23 +148,23 @@ export default function HistoryTab({ userId, shift }: { userId: string; shift: S
 
 const styles = StyleSheet.create({
   rangeTabs: { flexDirection: "row", gap: 8, marginTop: 4 },
-  rangeTab: { flex: 1, paddingVertical: 10, borderRadius: 14, backgroundColor: colors.card, alignItems: "center" },
+  rangeTab: { flex: 1, paddingVertical: 10, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: "center" },
   rangeTabActive: { backgroundColor: colors.primary },
   rangeTabText: { color: colors.muted, fontWeight: "600", fontSize: 13 },
   rangeTabTextActive: { color: colors.white },
   customRange: { flexDirection: "row", gap: 8, marginTop: 10 },
-  dateChip: { backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, flex: 1 },
+  dateChip: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, flex: 1 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   spinner: { marginTop: 24 },
   historyRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: colors.card,
-    borderRadius: 20,
+    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
+    borderRadius: 12,
     padding: 14,
     marginTop: 10,
   },
-  historyDate: { fontWeight: "700", color: colors.text },
+  historyDate: { fontWeight: "600", color: colors.text },
   historyTimes: { color: colors.muted, fontSize: 13, marginTop: 4 },
 });

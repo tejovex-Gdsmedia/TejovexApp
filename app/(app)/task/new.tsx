@@ -1,10 +1,10 @@
-import { Redirect, useRouter } from "expo-router";
+import { Redirect } from "expo-router";
 import { useAuth } from "../../../src/context/AuthContext";
 import { useTaskStore } from "../../../src/store/taskStore";
 import TaskForm from "../../../src/components/TaskForm";
+import { goBack } from "../../../src/navigation/goBack";
 
 export default function NewTaskScreen() {
-  const router = useRouter();
   const { profile } = useAuth();
   const createTask = useTaskStore((s) => s.createTask);
 
@@ -17,8 +17,9 @@ export default function NewTaskScreen() {
     <TaskForm
       submitLabel="Create Task"
       onSubmit={async (values) => {
-        await createTask(values);
-        router.back();
+        const saved = await createTask(values);
+        if (saved) goBack("/(app)/(tabs)/my-tasks");
+        return saved;
       }}
     />
   );

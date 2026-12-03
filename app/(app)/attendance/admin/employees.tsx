@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import Avatar from "../../../../src/components/ui/Avatar";
+import { webData } from "../../../../src/web/globalStyles";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../../../src/context/AuthContext";
 import { supabase } from "../../../../src/lib/supabase";
 import { colors } from "../../../../src/constants/colors";
 import Screen from "../../../../src/components/layout/Screen";
+import { pageRefresh } from "../../../../src/components/ui/pageRefresh";
 import PremiumButton from "../../../../src/components/ui/PremiumButton";
 import PremiumInput from "../../../../src/components/ui/PremiumInput";
 import AppDialog from "../../../../src/components/ui/AppDialog";
@@ -190,7 +193,7 @@ export default function EmployeesScreen() {
         data={employees}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={pageRefresh(refreshing, onRefresh)}
         ListHeaderComponent={
           isHr ? (
             <View style={styles.inviteSection}>
@@ -223,9 +226,10 @@ export default function EmployeesScreen() {
         }
         ListEmptyComponent={<EmptyState icon="people-outline" message="No employees yet." />}
         renderItem={({ item }) => (
-          <View style={[styles.card, !item.isActive && styles.cardInactive]}>
+          <View style={[styles.card, !item.isActive && styles.cardInactive]} {...webData({ row: "" })}>
             <Pressable onPress={() => startEditing(item)}>
               <View style={styles.cardTitleRow}>
+                <Avatar name={item.fullName} size={28} />
                 <Text style={styles.cardTitle}>{item.fullName}</Text>
                 {!item.isActive && <Text style={styles.inactiveBadge}>Inactive</Text>}
                 <Pressable
@@ -239,7 +243,7 @@ export default function EmployeesScreen() {
                 </Pressable>
               </View>
               <Text style={styles.cardSubtitle}>
-                {item.role} · {item.workMode === "wfh" ? "WFH" : item.officeName ?? "No office"} ·{" "}
+                {item.role === "hr" ? "HR" : item.role === "manager" ? "Manager" : "Employee"} · {item.workMode === "wfh" ? "WFH" : item.officeName ?? "No office"} ·{" "}
                 {shifts.find((s) => s.id === item.shiftId)?.name ?? "No shift"} · Fingerprint/Face Unlock
               </Text>
             </Pressable>
@@ -415,18 +419,18 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   list: { padding: 20, paddingBottom: 60 },
   inviteSection: { marginBottom: 16 },
-  linkText: { color: colors.primary, fontWeight: "700" },
-  inviteForm: { backgroundColor: colors.card, borderRadius: 18, padding: 16, marginTop: 10 },
+  linkText: { color: colors.primary, fontWeight: "600" },
+  inviteForm: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginTop: 10 },
   input: { marginBottom: 10 },
   inviteButton: { marginTop: 12 },
-  card: { backgroundColor: colors.card, borderRadius: 20, padding: 14, marginBottom: 10 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
   cardInactive: { opacity: 0.6 },
   cardTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   viewProfileBtn: { marginLeft: "auto" },
-  cardTitle: { fontWeight: "700", color: colors.text },
+  cardTitle: { fontWeight: "600", color: colors.text },
   inactiveBadge: {
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: "600",
     color: colors.danger,
     backgroundColor: `${colors.danger}1A`,
     borderRadius: 8,
@@ -439,7 +443,7 @@ const styles = StyleSheet.create({
   contactSaveButton: { marginTop: 10 },
   label: { fontSize: 12, fontWeight: "600", color: colors.muted, marginBottom: 6, marginTop: 8 },
   chipRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  chip: { backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  chip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   chipSelected: { backgroundColor: colors.primary },
   chipText: { color: colors.text, fontWeight: "600", fontSize: 12 },
   chipTextSelected: { color: colors.white },

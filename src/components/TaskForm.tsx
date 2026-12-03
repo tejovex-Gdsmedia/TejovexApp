@@ -11,6 +11,7 @@ import {
 import DatePicker from "./ui/DatePicker";
 import AttachmentPicker from "./ui/AttachmentPicker";
 import { Frequency, NewTask, PickedFile, Priority, ReminderChannel } from "../types/task";
+import AppDialog from "./ui/AppDialog";
 import { colors } from "../constants/colors";
 import { useTaskStore } from "../store/taskStore";
 
@@ -38,7 +39,8 @@ interface Errors {
 interface Props {
   initialValues?: NewTask;
   submitLabel: string;
-  onSubmit: (values: NewTask) => void;
+  /** Resolves false when nothing was saved; the form then stays open. */
+  onSubmit: (values: NewTask) => Promise<boolean>;
 }
 
 function formatDate(d: Date | null): string {
@@ -55,6 +57,13 @@ function combineDateAndTime(date: Date, time: Date): Date {
   const combined = new Date(date);
   combined.setHours(time.getHours(), time.getMinutes(), 0, 0);
   return combined;
+}
+
+function tomorrowEvening(): Date {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  date.setHours(18, 0, 0, 0);
+  return date;
 }
 
 export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props) {
@@ -90,8 +99,9 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
         // required" unless the user touched it. Native's own Pressable
         // shows an explicit "Select date" placeholder when null, so it
         // doesn't have this mismatch and keeps requiring a real tap.
+        // Tomorrow at 6 pm, because "now" would be overdue as soon as it's saved.
         Platform.OS === "web"
-        ? new Date()
+        ? tomorrowEvening()
         : null
   );
   const [endDate, setEndDate] = useState<Date | null>(
@@ -102,6 +112,8 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
   const [reminders, setReminders] = useState(initialValues?.reminders ?? []);
   const [customMinutes, setCustomMinutes] = useState("");
   const [attachments, setAttachments] = useState<PickedFile[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
 
   const [pickerTarget, setPickerTarget] = useState<
@@ -137,7 +149,8 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
     }
   };
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const nextErrors: Errors = {};
     if (!title.trim()) nextErrors.title = "Title is required.";
     if (!assigneeId) nextErrors.assigneeId = "Choose who this task is assigned to.";
@@ -149,7 +162,8 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    onSubmit({
+    setSaving(true);
+    const saved = await onSubmit({
       title: title.trim(),
       description: description.trim(),
       priority,
@@ -162,7 +176,9 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
       subscriberIds,
       reminders,
       attachments,
-    });
+    }).catch(() => false);
+    setSaving(false);
+    if (!saved) setFailed(true);
   };
 
   return (
@@ -510,11 +526,19 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
       <Pressable
         style={styles.saveBtn}
         onPress={save}
+        disabled={saving}
         accessibilityRole="button"
         accessibilityLabel={submitLabel}
       >
-        <Text style={styles.saveText}>{submitLabel}</Text>
+        <Text style={styles.saveText}>{saving ? "Saving..." : submitLabel}</Text>
       </Pressable>
+
+      <AppDialog
+        visible={failed}
+        title="Task not saved"
+        message="Your details are still here. Check your connection and try again."
+        onDismiss={() => setFailed(false)}
+      />
     </ScrollView>
   );
 }
@@ -531,11 +555,11 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: colors.card,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     padding: 12,
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
   },
   multiline: { minHeight: 100, textAlignVertical: "top" },
@@ -545,7 +569,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 90,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     alignItems: "center",
     backgroundColor: colors.card,
@@ -557,7 +581,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     minHeight: 36,
     justifyContent: "center",
-    borderRadius: 16,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
@@ -569,9 +593,9 @@ const styles = StyleSheet.create({
   dateBtn: {
     flex: 1,
     backgroundColor: colors.card,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     padding: 12,
     minHeight: 44,
     justifyContent: "center",
@@ -584,7 +608,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     backgroundColor: colors.card,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 10,
@@ -597,18 +621,18 @@ const styles = StyleSheet.create({
   addBtn: {
     paddingHorizontal: 16,
     justifyContent: "center",
-    borderRadius: 10,
+    borderRadius: 8,
     backgroundColor: colors.primary,
   },
-  addBtnText: { color: colors.white, fontWeight: "700" },
+  addBtnText: { color: colors.white, fontWeight: "600" },
   saveBtn: {
     marginTop: 28,
     backgroundColor: colors.primary,
     padding: 14,
-    borderRadius: 12,
+    borderRadius: 8,
     alignItems: "center",
     minHeight: 48,
     justifyContent: "center",
   },
-  saveText: { color: colors.white, fontSize: 16, fontWeight: "700" },
+  saveText: { color: colors.white, fontSize: 16, fontWeight: "600" },
 });

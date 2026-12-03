@@ -129,6 +129,29 @@ export interface IdentityDocs {
   updatedAt: string | null;
 }
 
+export interface JoiningDetails {
+  userId: string;
+  fullName: string;
+  role: string;
+  phone: string | null;
+  whatsappNumber: string | null;
+  dateOfBirth: string | null;
+  gender: string | null;
+  maritalStatus: string | null;
+  personalEmail: string;
+  address: string;
+  emergencyName: string;
+  emergencyRelation: string;
+  emergencyPhone: string;
+  submittedAt: string;
+}
+
+export interface BankDetails {
+  accountHolder: string;
+  accountNumber: string;
+  ifsc: string;
+}
+
 export interface Employee {
   id: string;
   fullName: string;

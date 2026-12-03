@@ -1,3 +1,5 @@
+import { firstWorkDate } from "../attendance/rules";
+
 export type Role = "manager" | "hr" | "employee";
 export type Status = "pending" | "in_progress" | "complete";
 export type Priority = "low" | "medium" | "high";
@@ -31,6 +33,8 @@ export interface Profile {
   role: Role;
   phone?: string | null;
   avatarUrl?: string | null;
+  /** First day they can be marked absent. Only loaded for the signed-in user. */
+  joinedOn?: string | null;
 }
 
 export interface Company {
@@ -119,6 +123,8 @@ export interface ProfileRow {
   phone?: string | null;
   company_id?: string | null;
   avatar_url?: string | null;
+  date_of_joining?: string | null;
+  created_at?: string;
 }
 
 export interface CompanyRow {
@@ -192,6 +198,7 @@ export function mapProfile(row: ProfileRow): Profile {
     role: row.role,
     phone: row.phone ?? null,
     avatarUrl: row.avatar_url ?? null,
+    joinedOn: row.created_at ? firstWorkDate(row.date_of_joining, row.created_at) : undefined,
   };
 }
 

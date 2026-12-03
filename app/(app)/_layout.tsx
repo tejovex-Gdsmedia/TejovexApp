@@ -1,4 +1,7 @@
 import { Stack } from "expo-router";
+import AppShell from "../../src/components/layout/AppShell";
+import JoinCompany from "../../src/components/JoinCompany";
+import { useAuth } from "../../src/context/AuthContext";
 import AttendanceGate from "../../src/attendance/AttendanceGate";
 
 // The tab bar lives in (tabs); "task" and "attendance" screens are siblings
@@ -13,16 +16,21 @@ import AttendanceGate from "../../src/attendance/AttendanceGate";
 // explicit router.replace("/(app)/home") in app/_layout.tsx, which is the
 // single source of truth for where a signed-in user lands.
 export default function AppStackLayout() {
+  const { needsCompany } = useAuth();
+  if (needsCompany) return <JoinCompany />;
+
   return (
     <AttendanceGate>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="home" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="task" />
-        <Stack.Screen name="attendance" />
-        <Stack.Screen name="profile" />
-      </Stack>
+      <AppShell>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="home" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="task" />
+          <Stack.Screen name="attendance" />
+          <Stack.Screen name="profile" />
+        </Stack>
+      </AppShell>
     </AttendanceGate>
   );
 }

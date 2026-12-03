@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { webData } from "../../web/globalStyles";
 import PremiumButton from "../../components/ui/PremiumButton";
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -8,7 +9,7 @@ type IconName = keyof typeof Ionicons.glyphMap;
 /** A short message with an icon — never a blank screen (Part 6). */
 export function EmptyState({ icon, message }: { icon: IconName; message: string }) {
   return (
-    <View style={styles.container}>
+    <View style={styles.container} {...webData({ centered: "" })}>
       <Ionicons name={icon} size={32} color={colors.muted} />
       <Text style={styles.message}>{message}</Text>
     </View>
@@ -26,7 +27,7 @@ export function ErrorState({
   onRetry: () => void;
 }) {
   return (
-    <View style={styles.container}>
+    <View style={styles.container} {...webData({ centered: "" })}>
       <Ionicons name="alert-circle-outline" size={32} color={colors.danger} />
       <Text style={styles.message}>{message}</Text>
       {code && <Text style={styles.code}>Error code: {code}</Text>}
@@ -39,7 +40,7 @@ export function ErrorState({
  *  deliberately not red/alarming, since this isn't a failure. */
 export function SetupNeededState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <View style={styles.container}>
+    <View style={styles.container} {...webData({ centered: "" })}>
       <Ionicons name="construct-outline" size={32} color={colors.muted} />
       <Text style={styles.message}>{message}</Text>
       <PremiumButton label="Retry" onPress={onRetry} variant="outline" style={styles.retryButton} />

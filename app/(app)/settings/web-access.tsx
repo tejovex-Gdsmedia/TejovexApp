@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import { isWeb } from "../../../src/constants/layout";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../src/constants/colors";
 import Screen from "../../../src/components/layout/Screen";
@@ -9,10 +9,10 @@ import PremiumButton from "../../../src/components/ui/PremiumButton";
 import PremiumInput from "../../../src/components/ui/PremiumInput";
 import { useAuth } from "../../../src/context/AuthContext";
 import { supabase } from "../../../src/lib/supabase";
+import { goBack } from "../../../src/navigation/goBack";
 
 export default function WebAccessSettingsScreen() {
   const { profile, company } = useAuth();
-  const router = useRouter();
   const allowed = profile?.role === "manager" || profile?.role === "hr";
 
   const [loading, setLoading] = useState(true);
@@ -26,7 +26,7 @@ export default function WebAccessSettingsScreen() {
   useEffect(() => {
     if (!profile) return;
     if (!allowed) {
-      router.back();
+      goBack("/(app)/(tabs)/more");
       return;
     }
     if (!company) return;
@@ -99,16 +99,18 @@ export default function WebAccessSettingsScreen() {
   return (
     <Screen edges={["bottom"]}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+        {isWeb ? null : (
         <Pressable
           style={styles.backBtn}
-          onPress={() => router.back()}
+          onPress={() => goBack("/(app)/(tabs)/more")}
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
+        )}
 
-        <Text style={styles.heading}>Web Access</Text>
+        {isWeb ? null : <Text style={styles.heading}>Web Access</Text>}
         <Text style={styles.subheading}>
           Restrict the web portal to registered office computers, inside the office geofence, with no VPN or
           proxy. Mobile is never affected by these settings.
@@ -197,7 +199,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  heading: { fontSize: 22, fontWeight: "700", color: colors.text, marginTop: 8 },
+  heading: { fontSize: 22, fontWeight: "600", color: colors.text, marginTop: 8 },
   subheading: { fontSize: 14, color: colors.muted, marginTop: 6, marginBottom: 24, lineHeight: 20 },
   loader: { marginTop: 24 },
   label: { fontSize: 14, fontWeight: "600", color: colors.text, marginTop: 14, marginBottom: 6 },
@@ -208,7 +210,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,

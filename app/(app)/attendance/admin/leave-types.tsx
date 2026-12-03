@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { webData } from "../../../../src/web/globalStyles";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../../../src/constants/colors";
 import Screen from "../../../../src/components/layout/Screen";
@@ -142,7 +143,7 @@ export default function LeaveTypesScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <Pressable style={styles.card} onPress={() => openEditForm(item)}>
+          <Pressable style={styles.card} onPress={() => openEditForm(item)} {...webData({ row: "", hover: "row" })}>
             <Text style={styles.cardTitle}>{item.name}</Text>
             <Text style={styles.cardSubtitle}>{item.annualDays} days/year · {item.isPaid ? "Paid" : "Unpaid"}</Text>
           </Pressable>
@@ -164,18 +165,18 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   list: { padding: 20, paddingBottom: 60 },
   headerRow: { marginBottom: 8 },
-  linkText: { color: colors.primary, fontWeight: "700" },
-  form: { backgroundColor: colors.card, borderRadius: 20, padding: 16, marginTop: 10 },
+  linkText: { color: colors.primary, fontWeight: "600" },
+  form: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginTop: 10 },
   input: { marginBottom: 10 },
   paidRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14 },
   checkbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: colors.border },
   checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
   paidLabel: { color: colors.text, fontWeight: "600" },
-  initCard: { backgroundColor: colors.backgroundAlt, borderRadius: 20, padding: 16, marginTop: 20, marginBottom: 20 },
-  initTitle: { fontWeight: "700", color: colors.text, marginBottom: 6 },
+  initCard: { backgroundColor: colors.backgroundAlt, borderRadius: 12, padding: 16, marginTop: 20, marginBottom: 20 },
+  initTitle: { fontWeight: "600", color: colors.text, marginBottom: 6 },
   initSubtitle: { color: colors.muted, fontSize: 12, marginBottom: 14, lineHeight: 18 },
-  sectionHeader: { fontSize: 17, fontWeight: "700", color: colors.text, marginBottom: 8 },
-  card: { backgroundColor: colors.card, borderRadius: 20, padding: 14, marginBottom: 10 },
-  cardTitle: { fontWeight: "700", color: colors.text },
+  sectionHeader: { fontSize: 17, fontWeight: "600", color: colors.text, marginBottom: 8 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
+  cardTitle: { fontWeight: "600", color: colors.text },
   cardSubtitle: { color: colors.muted, fontSize: 13, marginTop: 4 },
 });

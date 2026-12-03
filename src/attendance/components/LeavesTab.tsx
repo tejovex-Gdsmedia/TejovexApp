@@ -8,11 +8,8 @@ import PremiumInput from "../../components/ui/PremiumInput";
 import { RequestStatusBadge } from "./StatusBadge";
 import { EmptyState, ErrorState } from "./StateViews";
 import { applyLeaveRequest, fetchLeaveTypes, fetchMyLeaveBalances, fetchMyLeaveRequests } from "../api";
+import { istDate } from "../rules";
 import { LeaveBalance, LeaveRequest, LeaveType } from "../types";
-
-function toDateString(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
 
 export default function LeavesTab({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true);
@@ -58,8 +55,8 @@ export default function LeavesTab({ userId }: { userId: string }) {
     try {
       const result = await applyLeaveRequest({
         leaveTypeId: selectedTypeId,
-        from: toDateString(fromDate),
-        to: toDateString(toDate),
+        from: istDate(fromDate),
+        to: istDate(toDate),
         halfDay,
         reason: reason.trim(),
       });
@@ -126,12 +123,12 @@ export default function LeavesTab({ userId }: { userId: string }) {
 
         <Text style={styles.label}>From</Text>
         <Pressable style={styles.dateChip} onPress={() => setPickerTarget("from")}>
-          <Text style={styles.dateChipText}>{toDateString(fromDate)}</Text>
+          <Text style={styles.dateChipText}>{istDate(fromDate)}</Text>
         </Pressable>
 
         <Text style={styles.label}>To</Text>
         <Pressable style={styles.dateChip} onPress={() => setPickerTarget("to")}>
-          <Text style={styles.dateChipText}>{toDateString(toDate)}</Text>
+          <Text style={styles.dateChipText}>{istDate(toDate)}</Text>
         </Pressable>
 
         {pickerTarget && (
@@ -184,34 +181,34 @@ export default function LeavesTab({ userId }: { userId: string }) {
 const styles = StyleSheet.create({
   spinner: { marginTop: 40 },
   balancesRow: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
-  balanceCard: { backgroundColor: colors.card, borderRadius: 20, padding: 16, flexGrow: 1, alignItems: "center" },
-  balanceValue: { fontSize: 24, fontWeight: "700", color: colors.primary },
+  balanceCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, flexGrow: 1, alignItems: "center" },
+  balanceValue: { fontSize: 24, fontWeight: "600", color: colors.primary },
   balanceLabel: { fontSize: 12, color: colors.muted, marginTop: 4, textAlign: "center" },
   balanceSub: { fontSize: 11, color: colors.muted, marginTop: 2 },
-  form: { backgroundColor: colors.card, borderRadius: 20, padding: 16, marginTop: 16 },
+  form: { width: "100%", maxWidth: 640, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginTop: 16 },
   label: { fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 10, marginBottom: 6 },
   typeRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  typeChip: { backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
+  typeChip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
   typeChipSelected: { backgroundColor: colors.primary },
   typeChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   typeChipTextSelected: { color: colors.white },
-  dateChip: { backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  dateChip: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   halfDayRow: { flexDirection: "row", alignItems: "center", marginTop: 14, gap: 10 },
   checkbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: colors.border },
   checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
   submitButton: { marginTop: 20 },
-  sectionHeader: { fontSize: 17, fontWeight: "700", color: colors.text, marginTop: 24, marginBottom: 8 },
+  sectionHeader: { fontSize: 17, fontWeight: "600", color: colors.text, marginTop: 24, marginBottom: 8 },
   requestRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    backgroundColor: colors.card,
-    borderRadius: 20,
+    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
+    borderRadius: 12,
     padding: 14,
     marginBottom: 10,
   },
   requestInfo: { flex: 1, marginRight: 12 },
-  requestTitle: { fontWeight: "700", color: colors.text },
+  requestTitle: { fontWeight: "600", color: colors.text },
   rejectionReason: { color: colors.danger, fontSize: 12, marginTop: 4 },
 });

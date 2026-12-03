@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TextInput, TextInputProps, StyleSheet, Pressable, View } from "react-native";
+import { TextInput, TextInputProps, Platform, StyleSheet, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
 
@@ -61,15 +61,18 @@ export default function PremiumInput(props: TextInputProps) {
   );
 }
 
+// Drawn as a shadow so the box doesn't change size on focus.
+const focusRing = Platform.OS === "web" ? { boxShadow: `0 0 0 1px ${colors.primary}` } : {};
+
 const styles = StyleSheet.create({
   input: {
-    backgroundColor: colors.backgroundAlt,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: "transparent",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
+    backgroundColor: colors.card,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 15,
     color: colors.text,
   },
   inputWithEye: {
@@ -77,29 +80,29 @@ const styles = StyleSheet.create({
   },
   focused: {
     borderColor: colors.primary,
-    backgroundColor: colors.card,
+    ...focusRing,
   },
   wrapper: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.backgroundAlt,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: "transparent",
+    backgroundColor: colors.card,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
   },
   wrapperFocused: {
     borderColor: colors.primary,
-    backgroundColor: colors.card,
+    ...focusRing,
   },
   inputInner: {
     flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 15,
     color: colors.text,
   },
   eyeBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
 });

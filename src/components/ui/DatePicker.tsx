@@ -1,5 +1,6 @@
 import React from "react";
 import { Platform, ViewStyle } from "react-native";
+import { colors } from "../../constants/colors";
 import DateTimePickerNative from "@react-native-community/datetimepicker";
 
 interface Props {
@@ -11,7 +12,9 @@ interface Props {
 }
 
 function toDateString(d: Date) {
-  return d.toISOString().slice(0, 10);
+  // Local parts, to match the local date written back in onChange below.
+  const month = (d.getMonth() + 1).toString().padStart(2, "0");
+  return `${d.getFullYear()}-${month}-${d.getDate().toString().padStart(2, "0")}`;
 }
 
 function toTimeString(d: Date) {
@@ -52,16 +55,15 @@ export default function DatePicker({ value, mode, onChange, display }: Props) {
       },
       style: {
         flex: 1,
-        backgroundColor: "#FFFFFF",
-        borderRadius: 10,
-        border: "1px solid #E6EBF4",
-        padding: 12,
+        backgroundColor: colors.card,
+        borderRadius: 8,
+        border: `1px solid ${colors.borderStrong}`,
+        padding: "0 12px",
         minHeight: 44,
         fontSize: 15,
-        color: "#1E293B",
+        color: colors.text,
         cursor: "pointer",
         fontFamily: "inherit",
-        outline: "none",
         boxSizing: "border-box",
         width: "100%",
       },

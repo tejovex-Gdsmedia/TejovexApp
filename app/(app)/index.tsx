@@ -1,4 +1,5 @@
 import { Redirect } from "expo-router";
+import { landingRoute } from "../../src/navigation/landing";
 
 // When the (app) group is first revealed by Stack.Protected, Expo Router
 // resolves to the nearest index route. Without this file it goes deeper and
@@ -7,5 +8,5 @@ import { Redirect } from "expo-router";
 // Having this index here intercepts that resolution and redirects immediately,
 // so the user sees nothing between the sign-in screen and home.
 export default function AppIndex() {
-  return <Redirect href="/(app)/home" />;
+  return <Redirect href={landingRoute()} />;
 }

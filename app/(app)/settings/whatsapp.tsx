@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import { isWeb } from "../../../src/constants/layout";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../src/constants/colors";
 import Screen from "../../../src/components/layout/Screen";
@@ -9,6 +9,7 @@ import PremiumButton from "../../../src/components/ui/PremiumButton";
 import PremiumInput from "../../../src/components/ui/PremiumInput";
 import { useAuth } from "../../../src/context/AuthContext";
 import { supabase } from "../../../src/lib/supabase";
+import { goBack } from "../../../src/navigation/goBack";
 
 const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "task_assigned", label: "Template ID: Task Assigned" },
@@ -19,7 +20,6 @@ const TEMPLATE_FIELDS: { key: string; label: string }[] = [
 
 export default function WhatsAppSettingsScreen() {
   const { profile, company } = useAuth();
-  const router = useRouter();
   const allowed = profile?.role === "manager" || profile?.role === "hr";
 
   const [loading, setLoading] = useState(true);
@@ -34,7 +34,7 @@ export default function WhatsAppSettingsScreen() {
   useEffect(() => {
     if (!profile) return;
     if (!allowed) {
-      router.back();
+      goBack("/(app)/(tabs)/more");
       return;
     }
     if (!company) return;
@@ -152,16 +152,18 @@ export default function WhatsAppSettingsScreen() {
   return (
     <Screen edges={["bottom"]}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+        {isWeb ? null : (
         <Pressable
           style={styles.backBtn}
-          onPress={() => router.back()}
+          onPress={() => goBack("/(app)/(tabs)/more")}
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
+        )}
 
-        <Text style={styles.heading}>WhatsApp Notifications</Text>
+        {isWeb ? null : <Text style={styles.heading}>WhatsApp Notifications</Text>}
         <Text style={styles.subheading}>
           Connect AutomateChats so task and leave updates go out over WhatsApp.
         </Text>
@@ -244,11 +246,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  heading: { fontSize: 22, fontWeight: "700", color: colors.text, marginTop: 8 },
+  heading: { fontSize: 22, fontWeight: "600", color: colors.text, marginTop: 8 },
   subheading: { fontSize: 14, color: colors.muted, marginTop: 6, marginBottom: 24, lineHeight: 20 },
   loader: { marginTop: 24 },
   label: { fontSize: 14, fontWeight: "600", color: colors.text, marginTop: 14, marginBottom: 6 },
   saveButton: { marginTop: 20 },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 28 },
-  sectionTitle: { fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: 4 },
+  sectionTitle: { fontSize: 15, fontWeight: "600", color: colors.text, marginBottom: 4 },
 });

@@ -49,9 +49,9 @@ export default function ConsentScreen({ userId, onAccept }: { userId: string; on
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background, padding: 24 },
+  container: { flex: 1, backgroundColor: colors.background, padding: 24, width: "100%", maxWidth: 520, alignSelf: "center" },
   content: { paddingTop: 40, paddingBottom: 20 },
-  title: { fontSize: 22, fontWeight: "700", color: colors.text, marginBottom: 16, textAlign: "center" },
+  title: { fontSize: 22, fontWeight: "600", color: colors.text, marginBottom: 16, textAlign: "center" },
   body: { fontSize: 14, color: colors.muted, marginBottom: 12, lineHeight: 20 },
   point: { fontSize: 14, color: colors.text, marginBottom: 10, lineHeight: 20 },
   button: { marginBottom: 12 },

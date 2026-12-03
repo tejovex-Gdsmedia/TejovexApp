@@ -10,11 +10,14 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "../../../src/context/AuthContext";
 import { useTaskStore } from "../../../src/store/taskStore";
+import { isWeb } from "../../../src/constants/layout";
 import { colors } from "../../../src/constants/colors";
+import StatusPill from "../../../src/components/ui/StatusPill";
 import { formatDate, formatDateTime, relativeTime } from "../../../src/utils/dates";
 import { ActivityEntry, Comment, Frequency, PickedFile, Priority, Status } from "../../../src/types/task";
 import AppDialog from "../../../src/components/ui/AppDialog";
 import CompletionModal from "../../../src/components/ui/CompletionModal";
+import { goBack } from "../../../src/navigation/goBack";
 
 const EMPTY_COMMENTS: Comment[] = [];
 const EMPTY_ACTIVITY: ActivityEntry[] = [];
@@ -96,10 +99,10 @@ export default function TaskDetailScreen() {
       confirmText: "Delete",
       confirmStyle: "destructive",
       onConfirm: () => {
-        deleteTask(task.id).then(() => router.back());
+        deleteTask(task.id).then(() => goBack("/(app)/(tabs)/my-tasks"));
       },
     });
-  }, [task, deleteTask, router]);
+  }, [task, deleteTask]);
 
   const goToEdit = useCallback(() => {
     if (task) router.push(`/task/edit/${task.id}`);
@@ -210,13 +213,88 @@ export default function TaskDetailScreen() {
 
         {task.description ? <Text style={styles.description}>{task.description}</Text> : null}
 
-        <Text style={styles.sectionLabel}>People</Text>
+        <View style={styles.actionsRow}>
+          {canChangeStatus && task.status !== "in_progress" ? (
+            <Pressable
+              style={styles.actionBtn}
+              onPress={() => setStatus(task.id, "in_progress").then(() => fetchActivity(task.id))}
+              accessibilityRole="button"
+              accessibilityLabel="Mark as in progress"
+            >
+              <Text style={styles.actionText}>Start</Text>
+            </Pressable>
+          ) : null}
+          {canChangeStatus && task.status !== "complete" ? (
+            <Pressable
+              style={[styles.actionBtn, styles.completeBtn]}
+              onPress={() => setShowCompletionModal(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Mark as complete"
+            >
+              <Text style={[styles.actionText, styles.completeText]}>Complete</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            style={styles.actionBtn}
+            onPress={scrollToComments}
+            accessibilityRole="button"
+            accessibilityLabel="Go to comments"
+          >
+            <Text style={styles.actionText}>Comment</Text>
+          </Pressable>
+          {/* Native shows these two in the header. */}
+          {isWeb && isManager ? (
+            <>
+              <Pressable style={[styles.actionBtn, styles.pushRight]} onPress={goToEdit} accessibilityRole="button">
+                <Text style={styles.actionText}>Edit</Text>
+              </Pressable>
+              <Pressable style={styles.actionBtn} onPress={confirmDelete} accessibilityRole="button">
+                <Text style={[styles.actionText, styles.overdueText]}>Delete</Text>
+              </Pressable>
+            </>
+          ) : null}
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoKey}>Status</Text>
+            <StatusPill label={statusLabel[task.status]} tone={task.status === "complete" ? "success" : task.status === "in_progress" ? "warning" : "neutral"} />
+          </View>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoKey}>Priority</Text>
+            <Text style={styles.infoValue}>{priorityLabel[task.priority]}</Text>
+          </View>
         <View style={styles.infoRow}>
-          <Text style={styles.infoKey}>Assigned To</Text>
+          <Text style={styles.infoKey}>Created</Text>
+          <Text style={styles.infoValue}>{formatDateTime(task.createdAt)}</Text>
+        </View>
+        <View style={styles.infoRow}>
+          <Text style={styles.infoKey}>Due</Text>
+          <Text
+            style={[
+              styles.infoValue,
+              task.dueDate &&
+                task.status !== "complete" &&
+                new Date(task.dueDate) < new Date() &&
+                styles.overdueText,
+            ]}
+          >
+            {formatDateTime(task.dueDate)}
+            {task.dueDate && task.status !== "complete" && new Date(task.dueDate) < new Date()
+              ? " (Overdue)"
+              : ""}
+          </Text>
+        </View>
+        <View style={styles.infoRow}>
+          <Text style={styles.infoKey}>End date</Text>
+          <Text style={styles.infoValue}>{formatDate(task.endDate)}</Text>
+        </View>
+        <View style={styles.infoRow}>
+          <Text style={styles.infoKey}>Assigned to</Text>
           <Text style={styles.infoValue}>{task.assigneeName ?? "Unassigned"}</Text>
         </View>
         <View style={styles.infoRow}>
-          <Text style={styles.infoKey}>Assigned By</Text>
+          <Text style={styles.infoKey}>Assigned by</Text>
           <Text style={styles.infoValue}>{task.createdByName ?? "Unknown"}</Text>
         </View>
         <View style={styles.infoRow}>
@@ -261,61 +339,26 @@ export default function TaskDetailScreen() {
             ) : null}
           </>
         ) : null}
-
-        <Text style={styles.sectionLabel}>Dates</Text>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoKey}>Created At</Text>
-          <Text style={styles.infoValue}>{formatDateTime(task.createdAt)}</Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoKey}>Due Date</Text>
-          <Text
-            style={[
-              styles.infoValue,
-              task.dueDate &&
-                task.status !== "complete" &&
-                new Date(task.dueDate) < new Date() &&
-                styles.overdueText,
-            ]}
-          >
-            {formatDateTime(task.dueDate)}
-            {task.dueDate && task.status !== "complete" && new Date(task.dueDate) < new Date()
-              ? " (Overdue)"
-              : ""}
-          </Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoKey}>End Date</Text>
-          <Text style={styles.infoValue}>{formatDate(task.endDate)}</Text>
-        </View>
-
-        <Text style={styles.sectionLabel}>Frequency</Text>
-        <Text style={styles.plainValue}>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoKey}>Category</Text>
+        <Text style={styles.infoValue}>{task.category || "None"}</Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoKey}>Frequency</Text>
+        <Text style={styles.infoValue}>
           {task.frequency === "none"
             ? "None"
             : `${frequencyLabel[task.frequency]}${task.frequencyNote ? " - " + task.frequencyNote : ""}`}
         </Text>
-
-        <Text style={styles.sectionLabel}>Status</Text>
-        <View style={styles.statusRow}>
-          <View style={[styles.statusDot, { backgroundColor: colors.status[task.status] }]} />
-          <Text style={styles.plainValue}>{statusLabel[task.status]}</Text>
-        </View>
-
-        <Text style={styles.sectionLabel}>Category</Text>
-        <Text style={styles.plainValue}>{task.category || "None"}</Text>
-
-        <Text style={styles.sectionLabel}>Priority</Text>
-        <Text style={styles.plainValue}>
-          {"⚑"} {priorityLabel[task.priority]}
-        </Text>
-
-        <Text style={styles.sectionLabel}>Reminders</Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoKey}>Reminders</Text>
+            <View>
         {task.reminders.length === 0 ? (
-          <Text style={styles.plainValue}>None</Text>
+          <Text style={styles.infoValue}>None</Text>
         ) : (
           task.reminders.map((r) => (
-            <Text key={r.id} style={styles.plainValue}>
+            <Text key={r.id} style={styles.infoValue}>
               {r.channel === "mobile" ? "Mobile App" : "WhatsApp"}{" "}
               {r.offsetMinutes >= 1440
                 ? `${Math.round(r.offsetMinutes / 1440)} day(s) before`
@@ -325,38 +368,11 @@ export default function TaskDetailScreen() {
             </Text>
           ))
         )}
-
-        <View style={styles.actionsRow}>
-          {canChangeStatus && task.status !== "in_progress" ? (
-            <Pressable
-              style={styles.actionBtn}
-              onPress={() => setStatus(task.id, "in_progress")}
-              accessibilityRole="button"
-              accessibilityLabel="Mark as in progress"
-            >
-              <Text style={styles.actionText}>In Progress</Text>
-            </Pressable>
-          ) : null}
-          {canChangeStatus && task.status !== "complete" ? (
-            <Pressable
-              style={[styles.actionBtn, styles.completeBtn]}
-              onPress={() => setShowCompletionModal(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Mark as complete"
-            >
-              <Text style={[styles.actionText, styles.completeText]}>Complete</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            style={styles.actionBtn}
-            onPress={scrollToComments}
-            accessibilityRole="button"
-            accessibilityLabel="Go to comments"
-          >
-            <Text style={styles.actionText}>Comment</Text>
-          </Pressable>
+            </View>
+          </View>
         </View>
 
+        <View style={styles.card}>
         <Pressable
           style={styles.checklistHeader}
           onPress={() => setChecklistOpen((v) => !v)}
@@ -431,32 +447,10 @@ export default function TaskDetailScreen() {
             ) : null}
           </>
         ) : null}
-
-        <Text style={styles.sectionLabel}>Task Updates</Text>
-        {activity.length === 0 ? (
-          <Text style={styles.plainValue}>No activity yet.</Text>
-        ) : (
-          activity.map((entry) => (
-            <View key={entry.id} style={styles.activityRow}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{entry.actorName.charAt(0).toUpperCase()}</Text>
-              </View>
-              <View style={styles.activityBody}>
-                <View style={styles.activityHeaderRow}>
-                  <Text style={styles.activityActor}>{entry.actorName}</Text>
-                  <View style={styles.kindBadge}>
-                    <Text style={styles.kindBadgeText}>{entry.kind}</Text>
-                  </View>
-                  <Text style={styles.activityTime}>{relativeTime(entry.createdAt)}</Text>
-                </View>
-                <Text style={styles.activityMessage}>{entry.message}</Text>
-              </View>
-            </View>
-          ))
-        )}
+        </View>
 
         <View
-          style={styles.commentsSection}
+          style={styles.card}
           onLayout={(e) => {
             commentsY.current = e.nativeEvent.layout.y;
           }}
@@ -509,6 +503,31 @@ export default function TaskDetailScreen() {
             </View>
           ) : null}
         </View>
+
+        <View style={styles.card}>
+        <Text style={styles.sectionLabel}>Activity</Text>
+        {activity.length === 0 ? (
+          <Text style={styles.plainValue}>No activity yet.</Text>
+        ) : (
+          activity.map((entry) => (
+            <View key={entry.id} style={styles.activityRow}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{entry.actorName.charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={styles.activityBody}>
+                <View style={styles.activityHeaderRow}>
+                  <Text style={styles.activityActor}>{entry.actorName}</Text>
+                  <View style={styles.kindBadge}>
+                    <Text style={styles.kindBadgeText}>{entry.kind}</Text>
+                  </View>
+                  <Text style={styles.activityTime}>{relativeTime(entry.createdAt)}</Text>
+                </View>
+                <Text style={styles.activityMessage}>{entry.message}</Text>
+              </View>
+            </View>
+          ))
+        )}
+        </View>
       </ScrollView>
     </>
   );
@@ -518,10 +537,10 @@ const styles = StyleSheet.create({
   notFound: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background, padding: 20 },
   notFoundText: { fontSize: 16, color: colors.muted, textAlign: "center" },
   headerActions: { flexDirection: "row", gap: 16, marginRight: 4 },
-  headerEdit: { color: colors.primary, fontWeight: "700", fontSize: 15 },
-  headerDelete: { color: colors.danger, fontWeight: "700", fontSize: 15 },
+  headerEdit: { color: colors.primary, fontWeight: "600", fontSize: 15 },
+  headerDelete: { color: colors.danger, fontWeight: "600", fontSize: 15 },
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 20, paddingBottom: 60 },
+  content: { padding: isWeb ? 24 : 16, paddingBottom: 60 },
   titleBlock: { marginBottom: 8 },
   taskNumberBadge: {
     alignSelf: "flex-start",
@@ -533,13 +552,15 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     marginBottom: 6,
   },
-  taskNumberText: { fontSize: 12, fontWeight: "700", color: colors.primary },
-  title: { fontSize: 24, fontWeight: "700", color: colors.text },
+  taskNumberText: { fontSize: 12, fontWeight: "600", color: colors.primary },
+  title: { fontSize: 24, fontWeight: "600", color: colors.text },
   description: { fontSize: 15, color: colors.muted, marginTop: 8 },
-  sectionLabel: { fontSize: 14, fontWeight: "700", color: colors.text, marginTop: 20, marginBottom: 6 },
-  infoRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 },
+  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 16, marginTop: 16 },
+  pushRight: { marginLeft: "auto" },
+  sectionLabel: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, marginBottom: 6 },
+  infoRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 16, minHeight: 34 },
   infoKey: { fontSize: 13, color: colors.muted },
-  infoValue: { fontSize: 14, color: colors.text, fontWeight: "600", flexShrink: 1, textAlign: "right" },
+  infoValue: { fontSize: 14, color: colors.text, fontWeight: "500", flexShrink: 1, textAlign: "right" },
   overdueText: { color: colors.danger },
   editLink: { color: colors.primary, fontWeight: "600", fontSize: 13, marginTop: 6 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
@@ -548,7 +569,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     minHeight: 36,
     justifyContent: "center",
-    borderRadius: 16,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
@@ -557,15 +578,13 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 13, fontWeight: "600", color: colors.text },
   chipTextActive: { color: colors.white },
   plainValue: { fontSize: 14, color: colors.text },
-  statusRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  statusDot: { width: 10, height: 10, borderRadius: 5 },
-  actionsRow: { flexDirection: "row", gap: 8, marginTop: 20, flexWrap: "wrap" },
+  actionsRow: { flexDirection: "row", gap: 8, marginTop: 16, flexWrap: "wrap" },
   actionBtn: {
     paddingHorizontal: 14,
     paddingVertical: 10,
     minHeight: 44,
     justifyContent: "center",
-    borderRadius: 10,
+    borderRadius: 8,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
@@ -586,7 +605,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
-  checkmark: { color: colors.white, fontWeight: "700", fontSize: 14 },
+  checkmark: { color: colors.white, fontWeight: "600", fontSize: 14 },
   checklistText: { flex: 1, fontSize: 14, color: colors.text },
   checklistTextDone: { textDecorationLine: "line-through", color: colors.muted },
   removeText: { color: colors.danger, fontWeight: "600", fontSize: 13 },
@@ -594,15 +613,15 @@ const styles = StyleSheet.create({
   checklistInput: {
     flex: 1,
     backgroundColor: colors.card,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 10,
     fontSize: 14,
     color: colors.text,
   },
-  addBtn: { paddingHorizontal: 14, justifyContent: "center", borderRadius: 10, backgroundColor: colors.primary },
-  addBtnText: { color: colors.white, fontWeight: "700", fontSize: 13 },
+  addBtn: { paddingHorizontal: 14, justifyContent: "center", borderRadius: 8, backgroundColor: colors.primary },
+  addBtnText: { color: colors.white, fontWeight: "600", fontSize: 13 },
   activityRow: { flexDirection: "row", gap: 10, paddingVertical: 8 },
   avatar: {
     width: 32,
@@ -612,10 +631,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { color: colors.white, fontWeight: "700" },
+  avatarText: { color: colors.white, fontWeight: "600" },
   activityBody: { flex: 1 },
   activityHeaderRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-  activityActor: { fontSize: 13, fontWeight: "700", color: colors.text },
+  activityActor: { fontSize: 13, fontWeight: "600", color: colors.text },
   kindBadge: {
     backgroundColor: colors.background,
     borderWidth: 1,
@@ -624,19 +643,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1,
   },
-  kindBadgeText: { fontSize: 10, color: colors.muted, textTransform: "uppercase" },
+  kindBadgeText: { fontSize: 10, color: colors.muted },
   activityTime: { fontSize: 11, color: colors.muted, marginLeft: "auto" },
   activityMessage: { fontSize: 13, color: colors.text, marginTop: 2 },
-  commentsSection: { marginTop: 20 },
-  comment: { backgroundColor: colors.card, borderRadius: 10, padding: 12, marginBottom: 8 },
+  comment: { backgroundColor: colors.background, borderRadius: 8, padding: 12, marginBottom: 8 },
   commentHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  commentAuthor: { fontSize: 13, fontWeight: "700", color: colors.text },
+  commentAuthor: { fontSize: 13, fontWeight: "600", color: colors.text },
   commentBody: { fontSize: 14, color: colors.text, marginTop: 4 },
   commentInputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 8 },
   commentInput: {
     flex: 1,
     backgroundColor: colors.card,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 10,
@@ -644,6 +662,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     maxHeight: 100,
   },
-  postBtn: { backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
-  postBtnText: { color: colors.white, fontWeight: "700" },
+  postBtn: { backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  postBtnText: { color: colors.white, fontWeight: "600" },
 });
