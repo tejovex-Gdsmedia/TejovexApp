@@ -9,6 +9,7 @@ import onnxruntime as ort
 from fastapi import FastAPI, File, UploadFile, Form, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
@@ -211,7 +212,13 @@ async def verify_face(
 
     stored_emb = np.array(result.data[0]["embedding"])
     similarity = cosine_similarity(query_emb, stored_emb)
-    return {"matched": similarity >= SIMILARITY_THRESHOLD, "similarity": round(similarity, 4), "threshold": SIMILARITY_THRESHOLD}
+    matched = similarity >= SIMILARITY_THRESHOLD
+    if matched:
+        # record_punch() only accepts a face punch that has one of these.
+        get_supabase().table("face_verifications").upsert(
+            {"user_id": user_id, "verified_at": datetime.now(timezone.utc).isoformat()}, on_conflict="user_id"
+        ).execute()
+    return {"matched": matched, "similarity": round(similarity, 4), "threshold": SIMILARITY_THRESHOLD}
 
 
 @app.delete("/unenroll/{user_id}")

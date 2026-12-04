@@ -19,6 +19,7 @@ import { useTodayAttendance } from "../../../src/attendance/hooks";
 import { logAttendanceAttempt, recordPunch } from "../../../src/attendance/api";
 import { queuePunch } from "../../../src/attendance/offlineQueue";
 import { getCurrentLocation } from "../../../src/attendance/verification";
+import { getDeviceId } from "../../../src/attendance/deviceId";
 import { verifyFace } from "../../../src/attendance/faceApi";
 import { goBack } from "../../../src/navigation/goBack";
 
@@ -77,6 +78,8 @@ export default function FaceVerifyScreen() {
         location = { lat: loc.lat ?? null, lng: loc.lng ?? null };
       }
 
+      const deviceId = await getDeviceId();
+
       let verifyResult;
       try {
         verifyResult = await verifyFace(profile.id, photoUri);
@@ -102,7 +105,7 @@ export default function FaceVerifyScreen() {
       }
 
       try {
-        const punchResult = await recordPunch({ type: punchType, lat: location.lat, lng: location.lng, method: "face" });
+        const punchResult = await recordPunch({ type: punchType, lat: location.lat, lng: location.lng, method: "face", deviceId });
         if (punchResult.ok) {
           setDialog({
             title: isCheckOut ? "Checked out" : "Checked in",
@@ -117,7 +120,7 @@ export default function FaceVerifyScreen() {
       } catch (err) {
         logError("recordPunch", err);
         try {
-          await queuePunch({ type: punchType, lat: location.lat, lng: location.lng, method: "face" });
+          await queuePunch({ type: punchType, lat: location.lat, lng: location.lng, method: "face", deviceId });
           setDialog({
             title: "Saved offline",
             message: `We couldn't reach the server — your ${isCheckOut ? "check-out" : "check-in"} will be sent once you're back online.`,
