@@ -12,12 +12,20 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_FACE_SERVER_URL": "https://face.tejovexai.in",
+        "EXPO_PUBLIC_WEB_URL": "https://app.tejovexai.in"
       }
     },
     "production": {
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_FACE_SERVER_URL": "https://face.tejovexai.in",
+        "EXPO_PUBLIC_WEB_URL": "https://app.tejovexai.in"
       }
     }
   },

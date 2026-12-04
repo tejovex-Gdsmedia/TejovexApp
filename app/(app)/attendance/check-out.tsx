@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../src/constants/colors";
 import Screen from "../../../src/components/layout/Screen";
+import WebPunch from "../../../src/attendance/components/WebPunch";
 import AppDialog from "../../../src/components/ui/AppDialog";
 import { useTodayAttendance } from "../../../src/attendance/hooks";
 import { useAuth } from "../../../src/context/AuthContext";
@@ -148,6 +149,14 @@ export default function CheckOutScreen() {
     );
   }
 
+  if (isWeb) {
+    return (
+      <Screen>
+        <WebPunch type="check_out" workMode={attendance.settings?.workMode} />
+      </Screen>
+    );
+  }
+
   if (availability.error) {
     return (
       <Screen>
@@ -165,9 +174,7 @@ export default function CheckOutScreen() {
       <Screen>
         <View style={styles.center}>
           <Text style={styles.message}>
-            {isWeb
-              ? "Open Tejovex on your phone to check out. It needs your fingerprint or Face Unlock, which this browser can't use."
-              : "Set up fingerprint or Face Unlock in your phone settings to mark attendance. Contact HR if you cannot."}
+            Set up fingerprint or Face Unlock in your phone settings to mark attendance. Contact HR if you cannot.
           </Text>
         </View>
       </Screen>
