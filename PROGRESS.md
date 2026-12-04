@@ -54,6 +54,15 @@ App is functional and in active development. Auth, task management, and the full
 
 ## Recently completed
 
+### Server checks phone check-ins (2026-12-04)
+- **Face**: the face server saves each match in `face_verifications`; `record_punch()` needs one from the last 10 minutes and uses it up
+- **Phone**: face and fingerprint punches must both come from the registered phone. `device_binding.device_id` now holds a hash, so it can't be read back and reused
+- **Location**: the app refuses fake-location apps on Android
+- **Fixed**: HR couldn't unlock a phone or face for re-registration (the upsert was refused)
+- **SQL**: run `supabase/migrations/secure_phone_check_in.sql` last. **Deploy**: rebuild the face server from `master`, then make a new Android build. Face check-in stops working until all three are done
+- **Verified** on a local database. **Not verified**: the changed face server running, or a phone
+- **Known gap**: `flushPunchQueue()` is never called, so check-ins saved offline are never sent
+
 ### Web check-in from the office internet (2026-12-04)
 - **Why**: a browser can't use the phone's fingerprint or Face Unlock, so on the website the office's public static IP is the proof instead. No GPS
 - **Where**: `record_punch()` checks the address itself for method `web`, through `check_web_access()`. Buttons are in `src/attendance/components/WebPunch.tsx`. People set to work from home can check in from anywhere

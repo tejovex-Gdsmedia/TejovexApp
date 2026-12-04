@@ -21,7 +21,7 @@ function logError(context: string, err: unknown) {
   });
 }
 
-export type LocationFailureReason = "permission_denied" | "services_disabled" | "unavailable";
+export type LocationFailureReason = "permission_denied" | "services_disabled" | "mock_location" | "unavailable";
 
 export interface LocationResult {
   ok: boolean;
@@ -63,6 +63,14 @@ export async function getCurrentLocation(): Promise<LocationResult> {
 
   try {
     const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    // Android reports when a fake-location app supplied the position.
+    if (position.mocked) {
+      return {
+        ok: false,
+        reason: "mock_location",
+        message: "A fake location app is on. Turn it off to check in or out from the office.",
+      };
+    }
     return { ok: true, lat: position.coords.latitude, lng: position.coords.longitude };
   } catch (err) {
     logError("getCurrentPositionAsync", err);

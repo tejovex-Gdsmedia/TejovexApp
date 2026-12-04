@@ -721,10 +721,13 @@ export async function fetchDeviceBindingStatus(userId: string): Promise<{ device
 }
 
 export async function setDeviceBindingUnlocked(userId: string, unlocked: boolean) {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("device_binding")
-    .upsert({ user_id: userId, unlocked }, { onConflict: "user_id" });
+    .update({ unlocked })
+    .eq("user_id", userId)
+    .select("user_id");
   if (error) throw new Error(error.message);
+  if (!data.length) throw new Error("Only HR can change this.");
 }
 
 // --- Face enrollment lock ---
@@ -743,10 +746,13 @@ export async function fetchFaceEnrollAccess(userId: string): Promise<{ enrolledA
 }
 
 export async function setFaceEnrollUnlocked(userId: string, unlocked: boolean) {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("face_enroll_access")
-    .upsert({ user_id: userId, unlocked }, { onConflict: "user_id" });
+    .update({ unlocked })
+    .eq("user_id", userId)
+    .select("user_id");
   if (error) throw new Error(error.message);
+  if (!data.length) throw new Error("Only HR can change this.");
 }
 
 // HR/manager-only: see supabase/migrations/lock_profile_contact_fields.sql —
