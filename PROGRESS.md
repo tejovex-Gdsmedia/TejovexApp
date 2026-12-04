@@ -1,6 +1,6 @@
 # PROGRESS.md — TaskManager (Tejovex)
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-04_
 
 ---
 
@@ -53,6 +53,23 @@ App is functional and in active development. Auth, task management, and the full
 ---
 
 ## Recently completed
+
+### Web check-in from the office internet (2026-12-04)
+- **Why**: a browser can't use the phone's fingerprint or Face Unlock, so on the website the office's public static IP is the proof instead. No GPS
+- **Where**: `record_punch()` checks the address itself for method `web`, through `check_web_access()`. Buttons are in `src/attendance/components/WebPunch.tsx`. People set to work from home can check in from anywhere
+- **Header**: `request_ip()` reads `cf-connecting-ip`. Don't trust the first value of `x-forwarded-for`: the browser can set it
+- **Sign-in**: uses the same check; `web-login-guard` (VPN, GPS) only runs for home workers and companies with no IP saved
+- **Setup**: Settings > Web access, from an office computer: Add it, Enabled, Save. Without a saved IP, office staff can't check in on the website
+- **SQL**: run `supabase/migrations/add_web_ip_check_in.sql` last. **Deploy**: `npx supabase functions deploy web-login-guard`
+- **Verified** on a local database and in the browser. **Not verified**: production, including the address header Supabase really sends
+- **Known gap**: signing out on the website also checks the person out for the day
+
+### Face server hosted (2026-12-04)
+- **Where**: Docker files in `face-server/`, for the Hostinger VPS at `face.tejovexai.in`. Steps are in `face-server/README.md`. Running since 2026-12-04; the Supabase key still has to be confirmed
+- **Building**: Hostinger's Docker Manager saved the project but did not build it. Build over SSH: `cd /docker/face-server && docker compose up -d --build`
+- **Fixed**: OpenCV version that didn't match NumPy; HR could delete face records in other companies; verifying before enrolling returned a server error
+- **Verified**: built and tested on Linux with a stand-in database. `/health` answers on the live address. **Not verified**: the live database, a phone
+- **Licence**: the ArcFace model (`buffalo_l`) is for non-commercial research only
 
 ### End-to-end web test: fixed attendance, reports and task-saving bugs (2026-12-03)
 - **Repeat check-in overwrote the first one**: `record_punch()` tested `v_punch is not null`, which Postgres only treats as true when every column is filled, so it never blocked anyone who hadn't checked out. Corrections had the same hole. Never use `is not null` on a whole record

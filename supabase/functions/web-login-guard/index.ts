@@ -1,3 +1,7 @@
+// The office internet address is checked first, by check_web_access() in the
+// database (see src/attendance/webLoginGuard.ts). This only runs when that
+// can't decide: home workers, and companies with no office address saved.
+//
 // Gates the web portal's login itself (not the mobile app, which never
 // calls this) behind an office IP allowlist + GPS geofence + VPN/proxy
 // detection, per company — called by src/context/AuthContext.tsx right
@@ -153,8 +157,14 @@ Deno.serve(async (req) => {
       }
     }
 
+    const { data: empSettings } = await admin
+      .from("attendance_settings")
+      .select("work_mode, office_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+
     const allowlist: string[] = settings.web_login_ip_allowlist ?? [];
-    if (allowlist.length > 0 && ip && !allowlist.includes(ip)) {
+    if (empSettings?.work_mode !== "wfh" && allowlist.length > 0 && ip && !allowlist.includes(ip)) {
       await logBlockedAttempt(admin, userId, "ip_not_allowed", lat, lng);
       return json({
         ok: false,
@@ -162,12 +172,6 @@ Deno.serve(async (req) => {
         message: "The web portal can only be used from a registered office computer.",
       });
     }
-
-    const { data: empSettings } = await admin
-      .from("attendance_settings")
-      .select("work_mode, office_id")
-      .eq("user_id", userId)
-      .maybeSingle();
 
     if (empSettings && empSettings.work_mode === "office" && empSettings.office_id) {
       if (lat === null || lng === null) {

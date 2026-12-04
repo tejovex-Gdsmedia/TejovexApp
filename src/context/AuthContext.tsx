@@ -22,7 +22,7 @@ import {
 } from "../types/task";
 import { registerPushToken, setupNotifications } from "../utils/notifications";
 import { recordPunch } from "../attendance/api";
-import { enforceWebLoginRestrictions, requestBrowserLocation, setWebPunching, webPunching } from "../attendance/webLoginGuard";
+import { enforceWebLoginRestrictions, setWebPunching, webPunching } from "../attendance/webLoginGuard";
 
 interface AuthContextValue {
   session: Session | null;
@@ -174,8 +174,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile]);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    // Web portal only (PRD: office IP allowlist + GPS geofence + VPN
-    // detection, opt-in per company — see webLoginGuard.ts). Mobile is
+    // Web portal only (office internet address, opt-in per company —
+    // see webLoginGuard.ts). Mobile is
     // untouched, and keeps the single signInWithPassword() call below.
     //
     // This has to run BEFORE the real signInWithPassword() call, not after:
@@ -187,7 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // back on /sign-in with no visible error. enforceWebLoginRestrictions()
     // verifies the password itself via a separate, unpersisted call, so
     // nothing here is signed in yet when it throws.
-    let webCheckIn: { lat: number | null; lng: number | null } | null = null;
+    let webCheckIn = false;
     if (Platform.OS === "web") {
       webCheckIn = await enforceWebLoginRestrictions(email, password);
     }
@@ -198,13 +198,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (error) throw error;
 
-    if (Platform.OS === "web") setWebPunching(!!webCheckIn);
+    if (Platform.OS === "web") setWebPunching(webCheckIn);
 
     if (webCheckIn) {
       // Best-effort auto check-in: a business-rule response (already
       // checked in today, non-working day, wfh with no office, etc.) is
       // not a login failure and must never block it.
-      recordPunch({ type: "check_in", lat: webCheckIn.lat, lng: webCheckIn.lng, method: "web" }).catch(() => {});
+      recordPunch({ type: "check_in", method: "web" }).catch(() => {});
     }
   }, []);
 
@@ -272,13 +272,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     // Auto check-out on explicit logout only (web portal, and only when Web
     // Access was on at sign-in; never on tab/
-    // browser close, since that never calls this). Best-effort: a denied
-    // location or a business-rule rejection must never block signing out.
+    // browser close, since that never calls this). Best-effort: a
+    // rejection must never block signing out.
     if (Platform.OS === "web" && webPunching()) {
       setWebPunching(false);
       try {
-        const location = await requestBrowserLocation();
-        await recordPunch({ type: "check_out", lat: location?.lat ?? null, lng: location?.lng ?? null, method: "web" });
+        await recordPunch({ type: "check_out", method: "web" });
       } catch {
         // ignored — see above
       }

@@ -37,7 +37,7 @@ interface GuardResult {
   message?: string;
 }
 
-export function requestBrowserLocation(): Promise<{ lat: number; lng: number } | null> {
+function requestBrowserLocation(): Promise<{ lat: number; lng: number } | null> {
   return new Promise((resolve) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       resolve(null);
@@ -108,45 +108,61 @@ async function callGuard(token: string, lat: number | null, lng: number | null):
   }
 }
 
-/**
- * Verifies the password, then runs the office IP/geofence/VPN gate — all
- * before any session is created. Resolves with the GPS coordinates to use
- * for the auto check-in that follows (null coordinates if none were needed),
- * or null when Web Access is off and nobody should be checked in,
- * or throws an Error whose message is meant to be shown to the user
- * directly. Only on success should the caller go on to call the real
- * supabase.auth.signInWithPassword().
- */
-export async function enforceWebLoginRestrictions(
-  email: string,
-  password: string
-): Promise<{ lat: number | null; lng: number | null } | null> {
-  const token = await verifyPasswordOnly(email, password);
+interface WebAccess {
+  ok: boolean;
+  enabled: boolean;
+  ip_listed: boolean;
+  ip_matches: boolean;
+  ip: string | null;
+}
 
-  let result = await callGuard(token, null, null);
+async function callRpc(token: string, name: string, args: Record<string, unknown>): Promise<Response> {
+  return fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY },
+    body: JSON.stringify(args),
+  });
+}
 
-  if (result.skipped) {
+/** The database's answer on whether this connection is the office one, or null if it couldn't be asked. */
+async function checkWebAccess(token: string): Promise<WebAccess | null> {
+  try {
+    const res = await callRpc(token, "check_web_access", {});
+    return res.ok ? ((await res.json()) as WebAccess) : null;
+  } catch {
     return null;
   }
+}
+
+/**
+ * Verifies the password, then checks where the person is signing in from, all
+ * before any session is created. The office internet address is enough on its
+ * own. Location and VPN checks only apply when it can't decide: people working
+ * from home, and companies with no office address saved.
+ *
+ * Resolves with whether to check the person in (false when Web Access is off),
+ * or throws an Error whose message is meant to be shown to the user.
+ */
+export async function enforceWebLoginRestrictions(email: string, password: string): Promise<boolean> {
+  const token = await verifyPasswordOnly(email, password);
+
+  const access = await checkWebAccess(token);
+  if (access && !access.enabled) return false;
+  if (access && !access.ok) {
+    await callRpc(token, "log_attendance_attempt", { p_type: "web_login", p_reason: "ip_not_allowed" }).catch(() => {});
+    throw new Error("The website only works on the office internet. Connect to the office Wi-Fi or network and try again.");
+  }
+  if (access?.ip_matches) return true;
+
+  let result = await callGuard(token, null, null);
+  if (result.skipped) return false;
 
   if (!result.ok && result.reason === "location_denied") {
     const location = await requestBrowserLocation();
-    if (!location) {
-      throw new Error(
-        result.message ??
-          "Location access is required to log in from the web portal. Please allow location access and try again."
-      );
-    }
-    result = await callGuard(token, location.lat, location.lng);
-    if (!result.ok) {
-      throw new Error(result.message ?? "You can't log in to the web portal right now.");
-    }
-    return { lat: location.lat, lng: location.lng };
+    if (location) result = await callGuard(token, location.lat, location.lng);
   }
-
   if (!result.ok) {
     throw new Error(result.message ?? "You can't log in to the web portal right now.");
   }
-
-  return { lat: null, lng: null };
+  return true;
 }

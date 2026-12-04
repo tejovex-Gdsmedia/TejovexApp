@@ -22,7 +22,9 @@ const REASON_LABELS: Record<string, string> = {
   invalid_method: "Invalid verification method",
   device_mismatch: "Not their registered phone",
   vpn_detected: "VPN or proxy detected",
-  ip_not_allowed: "Device IP not on the office allowlist",
+  ip_not_allowed: "Not on the office internet",
+  no_office_ip: "Office IP address not set up",
+  web_disabled: "Web Access is off",
   error: "Unexpected error",
 };
 

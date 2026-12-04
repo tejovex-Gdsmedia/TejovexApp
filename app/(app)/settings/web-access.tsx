@@ -20,6 +20,7 @@ export default function WebAccessSettingsScreen() {
   const [allowlistText, setAllowlistText] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [bufferMeters, setBufferMeters] = useState("150");
+  const [currentIp, setCurrentIp] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null);
 
@@ -38,6 +39,10 @@ export default function WebAccessSettingsScreen() {
           .select("web_login_enabled, web_login_ip_allowlist, web_login_ipqs_api_key, web_geofence_buffer_meters")
           .eq("company_id", company.id)
           .maybeSingle();
+        if (isWeb) {
+          const { data: access } = await supabase.rpc("check_web_access");
+          setCurrentIp(access?.ip ?? null);
+        }
         if (data) {
           setEnabled(!!data.web_login_enabled);
           setAllowlistText(((data.web_login_ip_allowlist as string[] | null) ?? []).join("\n"));
@@ -63,13 +68,14 @@ export default function WebAccessSettingsScreen() {
     );
   }
 
+  const allowlist = allowlistText
+    .split(/[\n,]/)
+    .map((ip) => ip.trim())
+    .filter(Boolean);
+
   const handleSave = async () => {
     setSaving(true);
     try {
-      const allowlist = allowlistText
-        .split(/[\n,]/)
-        .map((ip) => ip.trim())
-        .filter(Boolean);
       const buffer = Math.max(0, parseInt(bufferMeters, 10) || 150);
 
       const { error } = await supabase.from("company_settings").upsert(
@@ -112,8 +118,8 @@ export default function WebAccessSettingsScreen() {
 
         {isWeb ? null : <Text style={styles.heading}>Web Access</Text>}
         <Text style={styles.subheading}>
-          Restrict the web portal to registered office computers, inside the office geofence, with no VPN or
-          proxy. Mobile is never affected by these settings.
+          Let people sign in and check in on the website only from the office internet. The phone app isn&apos;t
+          affected.
         </Text>
 
         {loading ? (
@@ -136,13 +142,16 @@ export default function WebAccessSettingsScreen() {
             </View>
             {!enabled && (
               <Text style={styles.hint}>
-                Off by default. While disabled, web login and the fields below behave exactly as they do today —
-                no IP, location, or VPN checks, and no automatic check-in/out.
+                While this is off, anyone can sign in to the website from anywhere, but nobody can check in or out
+                on it.
               </Text>
             )}
 
             <Text style={styles.label}>Allowed office IP addresses</Text>
-            <Text style={styles.hint}>One per line. Leave empty to skip the IP check (geofence/VPN still apply).</Text>
+            <Text style={styles.hint}>
+              One per line. Use the office&apos;s public static IP, not one starting with 192.168 or 10. Without an
+              address here, only people working from home can check in on the website.
+            </Text>
             <PremiumInput
               value={allowlistText}
               onChangeText={setAllowlistText}
@@ -151,11 +160,21 @@ export default function WebAccessSettingsScreen() {
               multiline
               style={styles.multiline}
             />
+            {currentIp ? (
+              <View style={styles.ipRow}>
+                <Text style={styles.ipText}>This computer&apos;s address is {currentIp}</Text>
+                {allowlist.includes(currentIp) ? null : (
+                  <Pressable onPress={() => setAllowlistText([...allowlist, currentIp].join("\n"))} accessibilityRole="button">
+                    <Text style={styles.ipAdd}>Add it</Text>
+                  </Pressable>
+                )}
+              </View>
+            ) : null}
 
             <Text style={styles.label}>Geofence buffer (meters)</Text>
             <Text style={styles.hint}>
-              The web check never requires a tighter radius than this, even if an office&apos;s own radius is
-              smaller — accounts for indoor GPS drift.
+              Only used at sign-in when no office IP address is saved. People must be at least this close to the
+              office.
             </Text>
             <PremiumInput
               value={bufferMeters}
@@ -165,7 +184,7 @@ export default function WebAccessSettingsScreen() {
             />
 
             <Text style={styles.label}>IPQualityScore API Key</Text>
-            <Text style={styles.hint}>Used to detect VPN/proxy/Tor connections at login. Leave empty to skip this check.</Text>
+            <Text style={styles.hint}>Blocks VPN and proxy sign-ins that don&apos;t come from an office IP address. Leave empty to skip.</Text>
             <PremiumInput
               value={apiKey}
               onChangeText={setApiKey}
@@ -205,6 +224,9 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, fontWeight: "600", color: colors.text, marginTop: 14, marginBottom: 6 },
   hint: { fontSize: 12, color: colors.muted, marginBottom: 8, lineHeight: 17 },
   multiline: { minHeight: 90, textAlignVertical: "top", paddingTop: 12 },
+  ipRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 8 },
+  ipText: { fontSize: 13, lineHeight: 18, color: colors.text },
+  ipAdd: { fontSize: 13, lineHeight: 18, fontWeight: "600", color: colors.primary },
   saveButton: { marginTop: 20 },
   chipRow: { flexDirection: "row", gap: 10 },
   chip: {
