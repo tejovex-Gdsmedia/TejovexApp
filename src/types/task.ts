@@ -18,13 +18,9 @@ export interface PickedFile {
 /** A file already uploaded to Supabase Storage */
 export interface TaskAttachment {
   id: string;
-  taskId: string;
-  commentId: string | null;
-  fileUrl: string;
   fileName: string;
-  fileType: string | null;
-  fileSize: number | null;
-  createdAt: string;
+  /** Opens the file for one hour. */
+  url: string;
 }
 
 export interface Profile {

@@ -7,6 +7,7 @@ import DatePicker from "../../../../src/components/ui/DatePicker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { colors } from "../../../../src/constants/colors";
+import { surfaces } from "../../../../src/constants/surfaces";
 import Screen from "../../../../src/components/layout/Screen";
 import PremiumButton from "../../../../src/components/ui/PremiumButton";
 import { EmptyState, ErrorState } from "../../../../src/attendance/components/StateViews";
@@ -303,7 +304,7 @@ const styles = StyleSheet.create({
   content: { padding: isWeb ? 24 : 16, paddingBottom: 60 },
   rangeRow: { flexDirection: "row", gap: 10 },
   half: { flex: 1 },
-  dateChip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 12 },
+  dateChip: { ...surfaces.pressed, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   spinner: { marginTop: 20 },
   previewRow: {
@@ -316,7 +317,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     marginTop: -1,
   },
-  table: { marginTop: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, overflow: "hidden" },
+  table: { marginTop: 16, ...surfaces.raised, borderRadius: 16, overflow: "hidden" },
   filters: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 12 },
   dates: { flexDirection: "row", alignItems: "center", gap: 8 },
   dateField: { width: 160 },

@@ -80,7 +80,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY
 ## Data flows
 **Tasks:** `fetchTasks()` in `src/store/taskStore.ts` deep-selects tasks + assignee + subscribers + checklist from Supabase into Zustand. `setStatus()` writes directly to Supabase then re-fetches to sync local state.
 
-**Attendance:** Check-in calls the `record_punch` Supabase RPC with GPS coords and biometric confirmation; the RPC validates against the assigned office radius and shift rules server-side. If offline, the punch is queued in `src/attendance/offlineQueue.ts` (AsyncStorage) and replayed on reconnect.
+**Attendance:** Check-in calls the `record_punch` Supabase RPC with GPS coords and biometric confirmation; the RPC validates against the assigned office radius and shift rules server-side. If offline, the punch is queued in `src/attendance/offlineQueue.ts` (AsyncStorage) and sent as a correction request when the app next opens.
 
 ## Coding conventions
 - All colors from `src/constants/colors.ts` — never hardcode hex values

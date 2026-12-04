@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { colors } from "../../constants/colors";
+import { shadows, surfaces } from "../../constants/surfaces";
 import { isWeb } from "../../constants/layout";
 import { webData } from "../../web/globalStyles";
 
@@ -106,13 +107,9 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 400,
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 24,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.18,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    boxShadow: shadows.floating,
   },
   title: {
     fontSize: 17,
@@ -133,14 +130,14 @@ const styles = StyleSheet.create({
   btn: {
     flex: 1,
     minHeight: 42,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
   btnFull: { flex: undefined, width: "100%" },
-  btnCancel: { backgroundColor: colors.backgroundAlt },
-  btnPrimary: { backgroundColor: colors.primary },
-  btnDestructive: { backgroundColor: colors.danger },
+  btnCancel: { ...surfaces.raisedSmall },
+  btnPrimary: { backgroundColor: colors.primary, boxShadow: shadows.onColor },
+  btnDestructive: { backgroundColor: colors.danger, boxShadow: shadows.onColor },
   btnCancelText: { fontSize: 14, fontWeight: "600", color: colors.text },
   btnActionText: { fontSize: 14, fontWeight: "600", color: colors.white },
 });

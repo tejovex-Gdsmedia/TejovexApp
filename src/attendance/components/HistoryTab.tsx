@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import DatePicker from "../../components/ui/DatePicker";
 import { colors } from "../../constants/colors";
+import { surfaces } from "../../constants/surfaces";
 import { DayStatusBadge } from "./StatusBadge";
 import { EmptyState, ErrorState } from "./StateViews";
 import { datesBetween, dayStatus, istDate } from "../rules";
@@ -148,20 +149,20 @@ export default function HistoryTab({ userId, shift }: { userId: string; shift: S
 
 const styles = StyleSheet.create({
   rangeTabs: { flexDirection: "row", gap: 8, marginTop: 4 },
-  rangeTab: { flex: 1, paddingVertical: 10, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: "center" },
-  rangeTabActive: { backgroundColor: colors.primary },
+  rangeTab: { flex: 1, paddingVertical: 10, borderRadius: 10, ...surfaces.raisedSmall, alignItems: "center" },
+  rangeTabActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   rangeTabText: { color: colors.muted, fontWeight: "600", fontSize: 13 },
   rangeTabTextActive: { color: colors.white },
   customRange: { flexDirection: "row", gap: 8, marginTop: 10 },
-  dateChip: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, flex: 1 },
+  dateChip: { ...surfaces.pressed, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, flex: 1 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   spinner: { marginTop: 24 },
   historyRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
-    borderRadius: 12,
+    ...surfaces.raised,
+    borderRadius: 16,
     padding: 14,
     marginTop: 10,
   },

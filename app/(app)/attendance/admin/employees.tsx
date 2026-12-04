@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Avatar from "../../../../src/components/ui/Avatar";
-import { webData } from "../../../../src/web/globalStyles";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../../../src/context/AuthContext";
-import { supabase } from "../../../../src/lib/supabase";
 import { colors } from "../../../../src/constants/colors";
+import { surfaces } from "../../../../src/constants/surfaces";
 import Screen from "../../../../src/components/layout/Screen";
 import { pageRefresh } from "../../../../src/components/ui/pageRefresh";
 import PremiumButton from "../../../../src/components/ui/PremiumButton";
@@ -31,12 +30,6 @@ export default function EmployeesScreen() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [phoneDraft, setPhoneDraft] = useState("");
   const [whatsappDraft, setWhatsappDraft] = useState("");
-
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteName, setInviteName] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<"employee" | "manager" | "hr">("employee");
-  const [inviting, setInviting] = useState(false);
 
   const [refreshing, setRefreshing] = useState(false);
   const [dialog, setDialog] = useState<{
@@ -140,33 +133,6 @@ export default function EmployeesScreen() {
     }
   };
 
-  const submitInvite = async () => {
-    if (!inviteName.trim() || !inviteEmail.trim()) {
-      setDialog({ title: "Missing information", message: "Enter a name and email." });
-      return;
-    }
-    setInviting(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("invite-employee", {
-        body: { fullName: inviteName.trim(), email: inviteEmail.trim(), role: inviteRole },
-      });
-      if (error) throw error;
-      setDialog({
-        title: "Employee invited",
-        message: `Temporary password (share this now, it won't be shown again):\n\n${data?.tempPassword ?? "(not returned)"}`,
-      });
-      setInviteOpen(false);
-      setInviteName("");
-      setInviteEmail("");
-      setInviteRole("employee");
-      load();
-    } catch (error) {
-      setDialog({ title: "Could not invite", message: error instanceof Error ? error.message : "Please try again." });
-    } finally {
-      setInviting(false);
-    }
-  };
-
   if (!allowed) return null;
 
   if (loading) {
@@ -195,38 +161,17 @@ export default function EmployeesScreen() {
         contentContainerStyle={styles.list}
         refreshControl={pageRefresh(refreshing, onRefresh)}
         ListHeaderComponent={
-          isHr ? (
-            <View style={styles.inviteSection}>
-              <Pressable onPress={() => setInviteOpen((v) => !v)}>
-                <Text style={styles.linkText}>{inviteOpen ? "Close" : "+ Invite employee"}</Text>
-              </Pressable>
-              {inviteOpen && (
-                <View style={styles.inviteForm}>
-                  <PremiumInput value={inviteName} onChangeText={setInviteName} placeholder="Full name" style={styles.input} />
-                  <PremiumInput
-                    value={inviteEmail}
-                    onChangeText={setInviteEmail}
-                    placeholder="Email"
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    style={styles.input}
-                  />
-                  <View style={styles.chipRow}>
-                    {(["employee", "manager", "hr"] as const).map((r) => (
-                      <Pressable key={r} onPress={() => setInviteRole(r)} style={[styles.chip, inviteRole === r && styles.chipSelected]}>
-                        <Text style={[styles.chipText, inviteRole === r && styles.chipTextSelected]}>{r}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                  <PremiumButton label="Send Invite" onPress={submitInvite} loading={inviting} style={styles.inviteButton} />
-                </View>
-              )}
-            </View>
-          ) : undefined
+          <Pressable
+            style={styles.inviteSection}
+            onPress={() => router.push("/(app)/settings/invite")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.linkText}>+ Invite employee</Text>
+          </Pressable>
         }
         ListEmptyComponent={<EmptyState icon="people-outline" message="No employees yet." />}
         renderItem={({ item }) => (
-          <View style={[styles.card, !item.isActive && styles.cardInactive]} {...webData({ row: "" })}>
+          <View style={[styles.card, !item.isActive && styles.cardInactive]}>
             <Pressable onPress={() => startEditing(item)}>
               <View style={styles.cardTitleRow}>
                 <Avatar name={item.fullName} size={28} />
@@ -420,10 +365,7 @@ const styles = StyleSheet.create({
   list: { padding: 20, paddingBottom: 60 },
   inviteSection: { marginBottom: 16 },
   linkText: { color: colors.primary, fontWeight: "600" },
-  inviteForm: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginTop: 10 },
-  input: { marginBottom: 10 },
-  inviteButton: { marginTop: 12 },
-  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
+  card: { ...surfaces.raised, borderRadius: 16, padding: 14, marginBottom: 10 },
   cardInactive: { opacity: 0.6 },
   cardTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   viewProfileBtn: { marginLeft: "auto" },
@@ -433,7 +375,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.danger,
     backgroundColor: `${colors.danger}1A`,
-    borderRadius: 8,
+    borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
@@ -443,8 +385,8 @@ const styles = StyleSheet.create({
   contactSaveButton: { marginTop: 10 },
   label: { fontSize: 12, fontWeight: "600", color: colors.muted, marginBottom: 6, marginTop: 8 },
   chipRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  chip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  chipSelected: { backgroundColor: colors.primary },
+  chip: { ...surfaces.raisedSmall, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.text, fontWeight: "600", fontSize: 12 },
   chipTextSelected: { color: colors.white },
 });

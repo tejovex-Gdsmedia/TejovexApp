@@ -54,6 +54,40 @@ App is functional and in active development. Auth, task management, and the full
 
 ## Recently completed
 
+### Neumorphism redesign (2026-12-04)
+- **What**: the whole app, web and native, has one grey-blue colour with raised cards and buttons and pressed-in fields and selected items. Only styling changed
+- **Where**: `src/constants/surfaces.ts`. Use `...surfaces.raised` for cards, `raisedSmall` for buttons and chips, `pressed` for fields and selected items. Add `shadows.onColor` to coloured buttons. Don't add borders or other shadows
+- **Shadows get cut off** by `overflow: "hidden"` or a scroll view without padding around the item
+- **Verified** in the browser at desktop and phone size, on a local database. **Not verified**: native builds
+
+### Fixed jumping to Home when returning to the browser tab (2026-12-04)
+- **Cause**: Supabase reports a sign-in again when the tab is reopened or the session is renewed; the loading spinner then rebuilt every screen
+- **Fix**: `AuthContext` only shows the spinner when the signed-in person changes (`loadedUserRef`). A changed role or company now shows after a reload
+- **Verified** in the browser on a local database
+
+### Leave tracker (2026-12-04)
+- **What**: missed days use up leave, and unused leave can carry forward. Each company's HR sets all the rules on the Leave page (`app/(app)/attendance/admin/leave.tsx`, parts in `src/attendance/components/leave/`). Off until HR turns it on
+- **Counting**: `leave_months()` works it out from attendance on every read, so a corrected check-in gives the day back. Closed months are saved and never change
+- **Weekly offs** are written into `calendar_days` as "Weekly off" (`WEEKLY_OFF` in `rules.ts`); holiday lists hide them
+- **While tracking is on**, leave beyond the allowance can be approved and is unpaid. While it's off, the old yearly balances apply
+- **Offline check-ins** on phones are sent as correction requests with their original time (`sendSavedPunches()`). `recordPunch()` throws when the server can't be reached
+- **Adding leave as HR** is refused on days off and before counting starts (`addLeave()` in `LeavePeople.tsx`), and nobody can lose more days than they have left. The database doesn't check these
+- **SQL**: run `supabase/migrations/add_leave_tracker.sql` last, before publishing the app
+- **Verified** on a local database and in the browser as HR, manager and employee. **Not verified**: production, a real phone
+- **Not included**: salary calculation; different rules per team
+
+### Remaining gaps fixed (2026-12-04)
+- **Photo check**: the face server refuses printed photos and screens (`live_score()` in `face-server/main.py`). `LIVE_THRESHOLD` sets how strict it is; each score is in the server's log
+- **Task files** are private. Only people who can see the task can open them, from the new Files list on the task page. `task_attachments.file_url` now holds a storage path (older rows: a full address)
+- **Forgot password**: `app/(auth)/forgot-password.tsx` and the `forgot-password` function. The link goes to the personal email from the joining form. Needs `RESEND_API_KEY`, `EMAIL_FROM` and `APP_URL`
+- **WhatsApp task reminders**: the database sends them every 5 minutes with `send_whatsapp_reminders()`. Needs a template with 2 variables (task, due date), saved in WhatsApp settings
+- **Shifts**: `provision_attendance_settings()` gives people their own company's "General" shift, and wrong ones are repaired
+- **Signing out of the website** no longer checks the person out. **Add employee** opens the invite page; `invite-employee` is removed
+- **Task form**: Assign to, Subscribers and Category are searchable lists (`src/components/ui/PickerField.tsx`); reuse it for long lists in forms
+- **Attachments on phones**: the buttons were always off, because `NativeModules` never lists Expo modules. Import Expo modules directly instead of checking there
+- **SQL**: run `supabase/migrations/fix_remaining_gaps.sql`. **Deploy**: `npx supabase functions deploy forgot-password`, and rebuild the face server from `master`
+- **Verified** on a local database and in the browser; the photo check on 3 sample photos. **Not verified**: production, real email and WhatsApp delivery, phone cameras
+
 ### Server checks phone check-ins (2026-12-04)
 - **Face**: the face server saves each match in `face_verifications`; `record_punch()` needs one from the last 10 minutes and uses it up
 - **Phone**: face and fingerprint punches must both come from the registered phone. `device_binding.device_id` now holds a hash, so it can't be read back and reused
@@ -61,7 +95,6 @@ App is functional and in active development. Auth, task management, and the full
 - **Fixed**: HR couldn't unlock a phone or face for re-registration (the upsert was refused)
 - **SQL**: run `supabase/migrations/secure_phone_check_in.sql` last. **Deploy**: rebuild the face server from `master`, then make a new Android build. Face check-in stops working until all three are done
 - **Verified** on a local database. **Not verified**: the changed face server running, or a phone
-- **Known gap**: `flushPunchQueue()` is never called, so check-ins saved offline are never sent
 
 ### Web check-in from the office internet (2026-12-04)
 - **Why**: a browser can't use the phone's fingerprint or Face Unlock, so on the website the office's public static IP is the proof instead. No GPS
@@ -71,7 +104,6 @@ App is functional and in active development. Auth, task management, and the full
 - **Setup**: Settings > Web access, from an office computer: Add it, Enabled, Save. Without a saved IP, office staff can't check in on the website
 - **SQL**: run `supabase/migrations/add_web_ip_check_in.sql` last. **Deploy**: `npx supabase functions deploy web-login-guard`
 - **Verified** on a local database and in the browser. **Not verified**: production, including the address header Supabase really sends
-- **Known gap**: signing out on the website also checks the person out for the day
 
 ### Face server hosted (2026-12-04)
 - **Where**: Docker files in `face-server/`, for the Hostinger VPS at `face.tejovexai.in`. Steps are in `face-server/README.md`. Running since 2026-12-04; the Supabase key still has to be confirmed
@@ -89,7 +121,7 @@ App is functional and in active development. Auth, task management, and the full
 - **Tasks**: a failed save keeps the form open and says so. New tasks on web default to tomorrow 6 pm
 - **`send-push` and `send-whatsapp`** accept calls from the website. **Deploy**: `npx supabase functions deploy send-push send-whatsapp`
 - **Verified** as manager, HR and employee in the browser, on a local database with the repo's schema. **Not verified**: production, native builds, real push, WhatsApp and email delivery
-- **Known gaps**: the "Add employee" forms on Team and Employees skip the joining form; visited pages stay loaded in the background on web
+- **Known gap**: visited pages stay loaded in the background on web
 
 ### Fixed HR being unable to change an employee's office, shift or status (2026-12-03)
 - **Causes**: the audit trigger read `new.id`, which `attendance_settings` doesn't have; the app used an upsert, which the table's policies refuse; and some rows had no `company_id`, so HR couldn't see them
@@ -115,14 +147,14 @@ App is functional and in active development. Auth, task management, and the full
 - **Fix (app code only)**: `src/utils/invite.ts` accepts a link or a token; `signUp()` checks the invite before creating the account and no longer triggers the spinner. `src/components/JoinCompany.tsx` replaces the app for a signed-in account with no company, so it can paste an invite and recover
 - **Invite links**: `tejovex.app` is not a registered domain. Links made on web now use the web app's own address; links made in the native app still use `tejovex.app` and only work pasted
 - **Verified** against a local fake backend, not with a real sign-up
-- **Known gaps**: `provision_attendance_settings()` picks any company's "General" shift, so HR should set office and shift for each new joiner. `JoinCompany` can't create a company, only join one
+- **Known gap**: `JoinCompany` can't create a company, only join one
 
 ### Web UI redesign (2026-12-03)
 - **Why**: the web app looked like a stretched phone app and had no transitions. Frontend only: nothing changed in `supabase/`, `src/store`, `src/context`, `src/attendance/*.ts`, `src/lib` or `src/utils`
 - **Shell**: `src/components/layout/AppShell.tsx` puts a role-aware sidebar beside every signed-in page on desktop web; narrow windows and native keep the bottom tabs. `src/navigation/routes.ts` is the one list of page titles, parents and nav entries
 - **Shared pieces**: `PunchPanel`, `StatStrip`, `TaskList`, `ui/FilterSelect`, `ui/StatusPill`, `ui/pageRefresh`, `brand/Facet`. Reuse these before writing a new card or filter
 - **Motion and hover**: `src/web/globalStyles.ts`, switched on with `webData({ hover, row })`. Respects reduced motion; no effect on native
-- **Shape rules**: radius 8 for controls, 12 for cards, 999 for pills; hairline borders instead of shadows. Native picks up the same colors and shapes
+- **Shape rules**: replaced by the neumorphism redesign (2026-12-04)
 - **Navigation changes**: on web, a reload or bookmark returns to the same page instead of Home (`src/navigation/landing.ts`; the once-per-user guard in `app/_layout.tsx` is unchanged). Use `goBack(fallback)` from `src/navigation/goBack.ts`, not `router.back()`: a reloaded page has nothing to go back to
 - **Verified**: typecheck clean; manager, HR and employee clicked through in the browser against a local fake backend with made-up data. **Not verified**: native builds, and the real Supabase backend
 - **Jest**: 3 of 55 tests fail (`rules`, `mapping`, `taskStore`), all covering source files this change did not touch

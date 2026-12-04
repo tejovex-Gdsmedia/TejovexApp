@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
 import { colors } from "../../constants/colors";
+import { surfaces } from "../../constants/surfaces";
 import { isWeb, useIsDesktopWeb } from "../../constants/layout";
 import { pageMeta } from "../../navigation/routes";
 import { webData } from "../../web/globalStyles";
@@ -27,7 +28,7 @@ export default function TopBar() {
 
   return (
     <>
-      <View style={[styles.bar, isWeb && styles.webBar, desktop && styles.desktopBar]}>
+      <View style={[styles.bar, desktop && styles.desktopBar]}>
         {isWeb ? (
           <View style={styles.titleRow}>
             {meta.parent ? (
@@ -101,26 +102,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    backgroundColor: colors.card,
-    borderRadius: 24,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 8,
+    ...surfaces.raised,
+    borderRadius: 18,
     zIndex: 1,
   },
-  webBar: {
-    paddingHorizontal: 16,
-    borderRadius: 0,
-    shadowOpacity: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  desktopBar: { paddingHorizontal: 24 },
+  desktopBar: { marginHorizontal: 24, paddingHorizontal: 20 },
   titleRow: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
   title: { flexShrink: 1, fontSize: 16, fontWeight: "600", color: colors.text },
-  backBtn: { width: 34, height: 34, marginLeft: -8, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  backBtn: { width: 34, height: 34, marginLeft: -8, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   actions: {
     flexDirection: "row",
     alignItems: "center",
@@ -138,7 +130,7 @@ const styles = StyleSheet.create({
     right: 4,
     minWidth: 16,
     height: 16,
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",

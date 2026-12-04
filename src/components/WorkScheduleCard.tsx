@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { colors } from "../constants/colors";
+import { shadows, surfaces } from "../constants/surfaces";
 import { CalendarDay, LeaveRequest, Punch, Shift } from "../attendance/types";
 import { istDate, workedMinutes } from "../attendance/rules";
 import { webData } from "../web/globalStyles";
@@ -92,12 +93,12 @@ export default function WorkScheduleCard({ weekDates, shift, punches, calendarDa
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
+  card: { ...surfaces.raised, borderRadius: 16, overflow: "hidden" },
   title: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
   emptyText: { color: colors.muted, fontSize: 14, paddingHorizontal: 16, paddingBottom: 20 },
-  row: { flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border },
+  row: { flexDirection: "row", paddingHorizontal: 8, paddingBottom: 10 },
   dayCol: { flex: 1, minWidth: 0, alignItems: "center", paddingVertical: 14, paddingHorizontal: 4 },
-  dayColToday: { backgroundColor: colors.primaryTint },
+  dayColToday: { borderRadius: 12, boxShadow: shadows.pressed },
   weekday: { fontSize: 12, lineHeight: 16, color: colors.muted },
   weekdayToday: { color: colors.primary, fontWeight: "600" },
   dayNum: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] },

@@ -120,10 +120,10 @@ export default function FaceVerifyScreen() {
       } catch (err) {
         logError("recordPunch", err);
         try {
-          await queuePunch({ type: punchType, lat: location.lat, lng: location.lng, method: "face", deviceId });
+          await queuePunch(profile.id, punchType);
           setDialog({
             title: "Saved offline",
-            message: `We couldn't reach the server — your ${isCheckOut ? "check-out" : "check-in"} will be sent once you're back online.`,
+            message: `We couldn't reach the server. Your ${isCheckOut ? "check-out" : "check-in"} will be sent for approval when you next open the app online.`,
             onOk: () => goBack("/(app)/attendance"),
           });
         } catch (queueErr) {
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 17, fontWeight: "600", color: colors.text },
   hint: { fontSize: 14, color: colors.muted, textAlign: "center", marginHorizontal: 24, marginBottom: 12 },
-  camera: { flex: 1, marginHorizontal: 16, borderRadius: 12, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  camera: { flex: 1, marginHorizontal: 16, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   oval: {
     width: 220, height: 290,
     borderRadius: 110,
@@ -246,15 +246,15 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center",
   },
   captureInner: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.primary },
-  preview: { flex: 1, marginHorizontal: 16, borderRadius: 12 },
+  preview: { flex: 1, marginHorizontal: 16, borderRadius: 16 },
   previewActions: { flexDirection: "row", gap: 12, padding: 20, paddingBottom: 32 },
-  actionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 8 },
+  actionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 10 },
   retakeBtn: { backgroundColor: colors.backgroundAlt, borderWidth: 1, borderColor: colors.border },
   retakeText: { fontSize: 15, fontWeight: "600", color: colors.primary },
   confirmBtn: { backgroundColor: colors.primary },
   confirmText: { fontSize: 15, fontWeight: "600", color: colors.white },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 16 },
   permText: { fontSize: 15, color: colors.text, textAlign: "center" },
-  permBtn: { backgroundColor: colors.primary, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 },
+  permBtn: { backgroundColor: colors.primary, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
   permBtnText: { color: colors.white, fontWeight: "600", fontSize: 15 },
 });

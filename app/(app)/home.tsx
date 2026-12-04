@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../src/context/AuthContext";
 import { useTaskStore } from "../../src/store/taskStore";
 import { colors } from "../../src/constants/colors";
+import { surfaces } from "../../src/constants/surfaces";
 import { isWeb, useIsDesktopWeb } from "../../src/constants/layout";
 import Screen from "../../src/components/layout/Screen";
 import { useTodayAttendance } from "../../src/attendance/hooks";
@@ -235,10 +236,8 @@ const styles = StyleSheet.create({
   mainColumn: { flex: 1, minWidth: 0 },
   sideColumn: { width: 300 },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...surfaces.raised,
+    borderRadius: 16,
     overflow: "hidden",
   },
   cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 14 },

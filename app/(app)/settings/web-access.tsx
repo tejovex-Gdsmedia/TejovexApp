@@ -3,6 +3,7 @@ import { isWeb } from "../../../src/constants/layout";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../src/constants/colors";
+import { surfaces } from "../../../src/constants/surfaces";
 import Screen from "../../../src/components/layout/Screen";
 import AppDialog from "../../../src/components/ui/AppDialog";
 import PremiumButton from "../../../src/components/ui/PremiumButton";
@@ -232,10 +233,8 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 10,
+    ...surfaces.raisedSmall,
   },
   chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontSize: 13, fontWeight: "600", color: colors.text },

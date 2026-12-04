@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import AppDialog from "../../components/ui/AppDialog";
 import DatePicker from "../../components/ui/DatePicker";
 import { colors } from "../../constants/colors";
+import { surfaces } from "../../constants/surfaces";
 import PremiumButton from "../../components/ui/PremiumButton";
 import PremiumInput from "../../components/ui/PremiumInput";
 import { RequestStatusBadge } from "./StatusBadge";
@@ -138,13 +139,13 @@ export default function RegularizeTab({ userId }: { userId: string }) {
 }
 
 const styles = StyleSheet.create({
-  form: { width: "100%", maxWidth: 640, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16 },
+  form: { width: "100%", maxWidth: 640, ...surfaces.raised, borderRadius: 16, padding: 16 },
   label: { fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 10, marginBottom: 6 },
-  dateChip: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
+  dateChip: { ...surfaces.pressed, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   typeRow: { flexDirection: "row", gap: 8 },
-  typeChip: { flex: 1, backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingVertical: 10, alignItems: "center" },
-  typeChipSelected: { backgroundColor: colors.primary },
+  typeChip: { flex: 1, ...surfaces.raisedSmall, borderRadius: 10, paddingVertical: 10, alignItems: "center" },
+  typeChipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   typeChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   typeChipTextSelected: { color: colors.white },
   submitButton: { marginTop: 18 },
@@ -154,8 +155,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
-    borderRadius: 12,
+    ...surfaces.raised,
+    borderRadius: 16,
     padding: 14,
     marginBottom: 10,
   },

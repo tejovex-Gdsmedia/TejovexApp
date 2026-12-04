@@ -6,6 +6,7 @@ import { useTaskStore } from "../../../src/store/taskStore";
 import StatStrip from "../../../src/components/StatStrip";
 import TaskCard from "../../../src/components/TaskCard";
 import { colors } from "../../../src/constants/colors";
+import { surfaces } from "../../../src/constants/surfaces";
 import { computeStats, statsByAssignee } from "../../../src/utils/stats";
 import Screen from "../../../src/components/layout/Screen";
 import { pageRefresh } from "../../../src/components/ui/pageRefresh";
@@ -144,17 +145,15 @@ const styles = StyleSheet.create({
   heading: { fontSize: 22, fontWeight: "600", color: colors.text, marginBottom: 16 },
   sectionTitle: { fontSize: 16, fontWeight: "600", color: colors.text, marginTop: 24, marginBottom: 10 },
   empty: { color: colors.muted, fontSize: 14 },
-  taskCard: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
+  taskCard: { ...surfaces.raised, borderRadius: 16, overflow: "hidden" },
   taskDivider: { borderTopWidth: 1, borderTopColor: colors.border },
   employeeRow: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
+    ...surfaces.raised,
+    borderRadius: 16,
     padding: 14,
     marginBottom: 8,
     minHeight: 44,
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   employeeName: { fontSize: 15, fontWeight: "600", color: colors.text },
   employeeCounts: { fontSize: 13, color: colors.muted, marginTop: 2 },

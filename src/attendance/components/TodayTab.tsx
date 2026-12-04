@@ -2,6 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { surfaces } from "../../constants/surfaces";
 import PunchPanel from "../../components/PunchPanel";
 import { DayStatusBadge } from "./StatusBadge";
 import { ErrorState, SetupNeededState } from "./StateViews";
@@ -72,11 +73,9 @@ const styles = StyleSheet.create({
   stack: { gap: 20 },
   center: { alignItems: "center", justifyContent: "center", padding: 40 },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
+    ...surfaces.raised,
+    borderRadius: 16,
     padding: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   row: { flexDirection: "row", marginTop: 16, gap: 12 },
   cell: { flex: 1 },

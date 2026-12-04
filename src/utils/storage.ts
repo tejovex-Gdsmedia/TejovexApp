@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import { readAsStringAsync, EncodingType } from "expo-file-system/legacy";
 import { supabase } from "../lib/supabase";
-import { PickedFile } from "../types/task";
+import { PickedFile, TaskAttachment } from "../types/task";
 
 function decodeBase64(base64: string): Uint8Array {
   const binary = atob(base64);
@@ -54,12 +54,29 @@ export async function uploadTaskFile(
       return null;
     }
 
-    const { data } = supabase.storage.from("task-attachments").getPublicUrl(path);
-    return data.publicUrl;
+    return path;
   } catch (err) {
     console.warn("Upload failed:", err);
     return null;
   }
+}
+
+/** A task's files, with private links that only work for an hour. */
+export async function fetchTaskAttachments(taskId: string): Promise<TaskAttachment[]> {
+  const { data: rows, error } = await supabase
+    .from("task_attachments")
+    .select("id, file_name, file_url")
+    .eq("task_id", taskId)
+    .order("created_at");
+  if (error || !rows?.length) return [];
+
+  // Files uploaded before the bucket was private were saved as a full address.
+  const paths = rows.map((r) => r.file_url.split("/task-attachments/").pop() as string);
+  const { data: links } = await supabase.storage.from("task-attachments").createSignedUrls(paths, 3600);
+  return rows.flatMap((r, i) => {
+    const url = links?.[i]?.signedUrl;
+    return url ? [{ id: r.id, fileName: r.file_name, url }] : [];
+  });
 }
 
 export async function uploadAvatar(file: PickedFile, userId: string): Promise<string | null> {
@@ -92,7 +109,7 @@ export async function uploadAvatar(file: PickedFile, userId: string): Promise<st
 }
 
 export interface UploadResult {
-  url: string;
+  path: string;
   file: PickedFile;
 }
 
@@ -103,8 +120,8 @@ export async function uploadTaskFiles(
 ): Promise<UploadResult[]> {
   const results = await Promise.all(
     files.map(async (file) => {
-      const url = await uploadTaskFile(file, taskId, uploaderId);
-      return url ? { url, file } : null;
+      const path = await uploadTaskFile(file, taskId, uploaderId);
+      return path ? { path, file } : null;
     })
   );
   return results.filter((r): r is UploadResult => r !== null);
@@ -118,12 +135,12 @@ export async function insertAttachmentRecords(
   companyId: string
 ): Promise<void> {
   if (uploads.length === 0) return;
-  const rows = uploads.map(({ url, file }) => ({
+  const rows = uploads.map(({ path, file }) => ({
     task_id: taskId,
     comment_id: commentId,
     uploader_id: uploaderId,
     company_id: companyId,
-    file_url: url,
+    file_url: path,
     file_name: file.name,
     file_type: file.mimeType || null,
     file_size: file.size ?? null,

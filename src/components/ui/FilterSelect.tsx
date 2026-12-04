@@ -2,6 +2,7 @@ import { useState } from "react";
 import { GestureResponderEvent, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { shadows, surfaces } from "../../constants/surfaces";
 import { webData } from "../../web/globalStyles";
 
 const MENU_WIDTH = 220;
@@ -96,12 +97,10 @@ const styles = StyleSheet.create({
     height: TRIGGER_HEIGHT,
     maxWidth: 200,
     paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderRadius: 10,
+    ...surfaces.raisedSmall,
   },
-  triggerActive: { backgroundColor: colors.primaryTint, borderColor: colors.primaryTint },
+  triggerActive: { ...surfaces.pressed },
   triggerText: { flexShrink: 1, fontSize: 13, fontWeight: "600", color: colors.text },
   activeText: { color: colors.primary },
   backdrop: { flex: 1 },
@@ -109,17 +108,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: MENU_WIDTH,
     padding: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 16,
     backgroundColor: colors.card,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.16,
-    shadowRadius: 32,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 8,
+    boxShadow: shadows.floating,
   },
-  item: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 38, paddingHorizontal: 10, borderRadius: 8 },
+  item: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
   itemText: { flex: 1, fontSize: 13, fontWeight: "600", color: colors.text },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

@@ -4,6 +4,7 @@ import StatusTabs from "../../../../src/components/StatusTabs";
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../../../../src/context/AuthContext";
 import { colors } from "../../../../src/constants/colors";
+import { surfaces } from "../../../../src/constants/surfaces";
 import Screen from "../../../../src/components/layout/Screen";
 import PremiumButton from "../../../../src/components/ui/PremiumButton";
 import PremiumInput from "../../../../src/components/ui/PremiumInput";
@@ -11,10 +12,12 @@ import AppDialog from "../../../../src/components/ui/AppDialog";
 import {
   decideLeaveRequest,
   decideRegularizationRequest,
+  fetchLeaveTracker,
   fetchPendingLeaveApprovals,
   fetchPendingRegularizationApprovals,
 } from "../../../../src/attendance/api";
-import { LeaveRequest, RegularizationRequest } from "../../../../src/attendance/types";
+import { dayCount } from "../../../../src/attendance/components/leave/fields";
+import { LeavePerson, LeaveRequest, RegularizationRequest } from "../../../../src/attendance/types";
 import { useRequireAttendanceAdmin } from "../../../../src/attendance/useRequireAttendanceAdmin";
 import { sendPushToUser } from "../../../../src/utils/notifications";
 import { sendWhatsApp } from "../../../../src/utils/whatsapp";
@@ -31,6 +34,7 @@ export default function ApprovalsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
+  const [people, setPeople] = useState<LeavePerson[]>([]);
   const [regRequests, setRegRequests] = useState<RegularizationRequest[]>([]);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [comment, setComment] = useState("");
@@ -39,10 +43,12 @@ export default function ApprovalsScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [leaves, regs] = await Promise.all([
+      const [leaves, regs, tracked] = await Promise.all([
         fetchPendingLeaveApprovals(stage),
         fetchPendingRegularizationApprovals(stage),
+        fetchLeaveTracker(),
       ]);
+      setPeople(tracked);
       setLeaveRequests(leaves);
       setRegRequests(regs);
       setError(null);
@@ -57,6 +63,13 @@ export default function ApprovalsScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  /** Empty while the company doesn't track leave. */
+  const daysLeft = (req: LeaveRequest) => {
+    const latest = people.find((p) => p.userId === req.userId)?.months.at(-1);
+    const type = latest?.types.find((t) => t.id === req.leaveTypeId);
+    return type ? `${dayCount(type.left)} of ${type.name} left. Any extra days will be unpaid.` : "";
+  };
 
   const approveLeave = async (id: string) => {
     const req = leaveRequests.find((r) => r.id === id);
@@ -147,6 +160,7 @@ export default function ApprovalsScreen() {
                 {item.fromDate !== item.toDate ? ` – ${item.toDate}` : ""}
                 {item.halfDay ? " (half day)" : ""}
               </Text>
+              {daysLeft(item) ? <Text style={styles.cardSubtitle}>{daysLeft(item)}</Text> : null}
               {item.reason ? <Text style={styles.cardReason}>{item.reason}</Text> : null}
 
               {rejectingId === item.id ? (
@@ -218,7 +232,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   tabs: { padding: isWeb ? 24 : 16, paddingBottom: 0 },
   list: { padding: isWeb ? 24 : 16, paddingBottom: 60 },
-  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginBottom: 12 },
+  card: { ...surfaces.raised, borderRadius: 16, padding: 16, marginBottom: 12 },
   cardHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   cardTitle: { fontWeight: "600", color: colors.text, fontSize: 15 },
   cardSubtitle: { color: colors.muted, fontSize: 13, marginTop: 4 },

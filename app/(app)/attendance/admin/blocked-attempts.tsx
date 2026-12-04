@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { webData } from "../../../../src/web/globalStyles";
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../../../src/constants/colors";
+import { surfaces } from "../../../../src/constants/surfaces";
 import Screen from "../../../../src/components/layout/Screen";
 import { EmptyState, ErrorState } from "../../../../src/attendance/components/StateViews";
 import { fetchBlockedAttempts } from "../../../../src/attendance/api";
@@ -84,7 +84,7 @@ export default function BlockedAttemptsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => (
-          <View style={styles.row} {...webData({ row: "" })}>
+          <View style={styles.row}>
             <Text style={styles.name}>{item.userName ?? "Unknown"}</Text>
             <Text style={styles.reason}>
               {TYPE_LABELS[item.type] ?? item.type} · {REASON_LABELS[item.reason] ?? item.reason}
@@ -102,7 +102,7 @@ export default function BlockedAttemptsScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   list: { padding: 20, paddingBottom: 60 },
-  row: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
+  row: { ...surfaces.raised, borderRadius: 16, padding: 14, marginBottom: 10 },
   name: { fontWeight: "600", color: colors.text },
   reason: { color: colors.danger, fontSize: 13, marginTop: 4 },
   time: { color: colors.muted, fontSize: 12, marginTop: 4 },

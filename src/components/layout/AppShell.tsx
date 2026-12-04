@@ -4,6 +4,7 @@ import { Link, usePathname } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
 import { colors } from "../../constants/colors";
+import { surfaces } from "../../constants/surfaces";
 import { isWeb, SIDEBAR_WIDTH, useIsDesktopWeb } from "../../constants/layout";
 import { bottomBarItems, NavItem, sidebarSections } from "../../navigation/routes";
 import { webData } from "../../web/globalStyles";
@@ -39,7 +40,7 @@ function Sidebar() {
         <TejovexLogo variant="icon" size={28} />
         <Text style={styles.brandName} numberOfLines={1}>{company?.name ?? "Tejovex"}</Text>
       </View>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.links}>
         {sidebarSections(profile.role).map((section, i) => (
           <View key={section.title ?? i} style={styles.section}>
             {section.title ? <Text style={styles.sectionTitle}>{section.title}</Text> : null}
@@ -79,7 +80,7 @@ function BottomBar() {
         const active = item.match.test(pathname);
         return (
           <Link key={item.label} href={item.href} asChild>
-            <Pressable style={styles.bottomItem} aria-current={active ? "page" : undefined}>
+            <Pressable style={StyleSheet.flatten([styles.bottomItem, active && styles.linkActive])} aria-current={active ? "page" : undefined}>
               <Ionicons name={active ? item.activeIcon : item.icon} size={22} color={active ? colors.primary : colors.muted} />
               <Text style={[styles.bottomText, active && styles.linkTextActive]}>{item.label}</Text>
             </Pressable>
@@ -97,27 +98,29 @@ const styles = StyleSheet.create({
 
   sidebar: {
     width: SIDEBAR_WIDTH,
-    paddingHorizontal: 12,
-    borderRightWidth: 1,
-    borderRightColor: colors.border,
+    paddingHorizontal: 8,
     backgroundColor: colors.background,
   },
-  brand: { height: 56, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 8 },
+  brand: { height: 72, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14 },
+  links: { paddingHorizontal: 10, paddingBottom: 16 },
   brandName: { flex: 1, fontSize: 14, fontWeight: "600", color: colors.text },
-  section: { gap: 2, marginTop: 8, marginBottom: 8 },
-  sectionTitle: { fontSize: 12, fontWeight: "600", color: colors.muted, paddingHorizontal: 10, marginBottom: 4 },
-  link: { flexDirection: "row", alignItems: "center", gap: 10, height: 36, paddingHorizontal: 10, borderRadius: 8 },
-  linkActive: { backgroundColor: colors.primaryTint },
+  section: { gap: 10, marginTop: 8, marginBottom: 8 },
+  sectionTitle: { fontSize: 12, fontWeight: "600", color: colors.muted, paddingHorizontal: 6 },
+  link: { flexDirection: "row", alignItems: "center", gap: 10, height: 38, paddingHorizontal: 12, borderRadius: 10, ...surfaces.raisedSmall },
+  linkActive: { ...surfaces.pressed },
   linkText: { fontSize: 13, fontWeight: "600", color: colors.muted },
   linkTextActive: { color: colors.primary },
 
   bottomBar: {
     flexDirection: "row",
-    height: 60,
-    backgroundColor: colors.card,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    gap: 4,
+    height: 64,
+    margin: 12,
+    marginTop: 8,
+    padding: 6,
+    borderRadius: 18,
+    ...surfaces.raised,
   },
-  bottomItem: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
+  bottomItem: { flex: 1, minWidth: 0, borderRadius: 12, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center", gap: 2 },
   bottomText: { fontSize: 11, fontWeight: "600", color: colors.muted },
 });

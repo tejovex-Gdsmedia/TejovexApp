@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { TextInput, TextInputProps, Platform, StyleSheet, Pressable, View } from "react-native";
+import { TextInput, TextInputProps, StyleSheet, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { shadows, surfaces } from "../../constants/surfaces";
 
 export default function PremiumInput(props: TextInputProps) {
   const [focused, setFocused] = useState(false);
@@ -62,14 +63,12 @@ export default function PremiumInput(props: TextInputProps) {
 }
 
 // Drawn as a shadow so the box doesn't change size on focus.
-const focusRing = Platform.OS === "web" ? { boxShadow: `0 0 0 1px ${colors.primary}` } : {};
+const focusRing = { boxShadow: `${shadows.pressed}, 0px 0px 0px 1px ${colors.primary}` };
 
 const styles = StyleSheet.create({
   input: {
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
+    ...surfaces.pressed,
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 15,
@@ -85,10 +84,8 @@ const styles = StyleSheet.create({
   wrapper: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
+    ...surfaces.pressed,
+    borderRadius: 10,
   },
   wrapperFocused: {
     borderColor: colors.primary,

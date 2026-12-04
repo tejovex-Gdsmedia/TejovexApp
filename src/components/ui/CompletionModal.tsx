@@ -15,6 +15,7 @@ import { isWeb } from "../../constants/layout";
 import { webData } from "../../web/globalStyles";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { shadows, surfaces } from "../../constants/surfaces";
 import { PickedFile } from "../../types/task";
 import AttachmentPicker from "./AttachmentPicker";
 
@@ -151,10 +152,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: "600", color: colors.text },
   subtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
   input: {
-    backgroundColor: colors.background,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...surfaces.pressed,
+    borderRadius: 10,
     padding: 12,
     fontSize: 14,
     color: colors.text,
@@ -163,7 +162,8 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     backgroundColor: colors.status.complete,
-    borderRadius: 8,
+    borderRadius: 10,
+    boxShadow: shadows.onColor,
     padding: 14,
     alignItems: "center",
     marginTop: 16,

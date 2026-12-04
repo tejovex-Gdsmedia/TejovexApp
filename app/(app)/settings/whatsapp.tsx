@@ -13,6 +13,7 @@ import { goBack } from "../../../src/navigation/goBack";
 
 const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "task_assigned", label: "Template ID: Task Assigned" },
+  { key: "task_reminder", label: "Template ID: Task Reminder" },
   { key: "leave_approved", label: "Template ID: Leave Approved" },
   { key: "leave_rejected", label: "Template ID: Leave Rejected" },
   { key: "test_message", label: "Template ID: Test Message" },

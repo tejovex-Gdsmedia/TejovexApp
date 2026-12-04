@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../constants/colors";
+import { surfaces } from "../../constants/surfaces";
 import { EmptyState, ErrorState } from "./StateViews";
 import { fetchCalendarDaysInRange } from "../api";
+import { WEEKLY_OFF } from "../rules";
 import { CalendarDay } from "../types";
 
 const MONTH_NAMES = [
@@ -19,7 +21,7 @@ export default function HolidaysTab() {
     try {
       const year = new Date().getFullYear();
       const rows = await fetchCalendarDaysInRange(`${year}-01-01`, `${year}-12-31`);
-      setDays(rows.sort((a, b) => a.date.localeCompare(b.date)));
+      setDays(rows.filter((d) => d.name !== WEEKLY_OFF).sort((a, b) => a.date.localeCompare(b.date)));
       setError(false);
     } finally {
       setLoading(false);
@@ -83,8 +85,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
-    borderRadius: 12,
+    ...surfaces.raised,
+    borderRadius: 16,
     padding: 14,
     marginBottom: 8,
   },

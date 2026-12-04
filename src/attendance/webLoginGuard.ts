@@ -51,18 +51,6 @@ function requestBrowserLocation(): Promise<{ lat: number; lng: number } | null> 
   });
 }
 
-const WEB_PUNCH_KEY = "tejovex:web-punch";
-
-/** Whether this browser's sign-in checked the person in, so signing out should check them out. */
-export function webPunching(): boolean {
-  return window.localStorage.getItem(WEB_PUNCH_KEY) === "1";
-}
-
-export function setWebPunching(on: boolean) {
-  if (on) window.localStorage.setItem(WEB_PUNCH_KEY, "1");
-  else window.localStorage.removeItem(WEB_PUNCH_KEY);
-}
-
 /**
  * Verifies email/password against Supabase Auth WITHOUT using the shared
  * `supabase` client — a raw call to GoTrue's own REST endpoint, so nothing

@@ -22,22 +22,38 @@ export function generateTempPassword(): string {
   return Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
-const escapeHtml = (text: string) =>
+export const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Sends an email through Resend. Returns false, never throws, when email isn't set up or fails. */
+export async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("EMAIL_FROM");
+  if (!apiKey || !from) return false;
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], subject, html }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) console.error("Resend rejected the email:", res.status, await res.text());
+    return res.ok;
+  } catch (error) {
+    console.error("Could not send the email:", error);
+    return false;
+  }
+}
+
 /**
- * Emails a login through Resend. Returns false, never throws, when email isn't
- * set up or fails: the caller still shows the login on screen.
+ * Emails a login. The caller still shows it on screen if this returns false.
  * The sign-in link comes from APP_URL, never from the request.
  */
 export async function emailLogin(
   to: string,
   details: { name: string; company: string; email: string; password: string }
 ): Promise<boolean> {
-  const apiKey = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("EMAIL_FROM");
-  if (!apiKey || !from) return false;
-
   const appUrl = Deno.env.get("APP_URL");
   const row = (label: string, value: string) =>
     `<p style="margin:0 0 8px">${label}: <strong>${escapeHtml(value)}</strong></p>`;
@@ -48,17 +64,5 @@ ${row("Email", details.email)}${row("Temporary password", details.password)}
 ${appUrl ? `<p><a href="${escapeHtml(appUrl)}">Sign in</a></p>` : ""}
 <p>You'll choose your own password when you first sign in.</p></div>`;
 
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [to], subject: "Your login details", html }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) console.error("Resend rejected the email:", res.status, await res.text());
-    return res.ok;
-  } catch (error) {
-    console.error("Could not send the email:", error);
-    return false;
-  }
+  return sendEmail(to, "Your login details", html);
 }

@@ -5,6 +5,7 @@ import { webData } from "../web/globalStyles";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../constants/colors";
+import { surfaces } from "../constants/surfaces";
 import { Punch } from "../attendance/types";
 import PremiumInput from "./ui/PremiumInput";
 import Avatar from "./ui/Avatar";
@@ -112,7 +113,7 @@ export default function ReporteesCard({ reportees, punchByUserId, loading }: Rep
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 16 },
+  card: { ...surfaces.raised, borderRadius: 16, padding: 16 },
   title: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, marginBottom: 10 },
   emptyText: { color: colors.muted, fontSize: 13 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },

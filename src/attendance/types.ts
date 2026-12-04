@@ -77,6 +77,50 @@ export interface LeaveType {
   name: string;
   annualDays: number;
   isPaid: boolean;
+  /** How the yearly days are handed out. */
+  credit: "month" | "year";
+  carryMonthly: boolean;
+  /** Days that move to the next leave year; null means all of them. */
+  carryYearly: number | null;
+}
+
+/** One company's leave tracker settings (supabase/migrations/add_leave_tracker.sql). */
+export interface LeaveRules {
+  enabled: boolean;
+  startMonth: string | null;
+  /** Month the leave year starts, 1–12. */
+  yearStart: number;
+  /** Weekday (0 = Sunday) to the weeks of the month it is off. */
+  weeklyOffs: Record<string, number[]>;
+  /** Leave type a missed day uses; null means unpaid. */
+  missedTypeId: string | null;
+  shortDayHalf: boolean;
+  closedUntil: string | null;
+}
+
+export interface LeaveMonth {
+  /** First day of the month, "YYYY-MM-DD". */
+  month: string;
+  closed: boolean;
+  unpaid: number;
+  missed: { date: string; days: number }[];
+  types: { id: string; name: string; available: number; used: number; left: number }[];
+}
+
+export interface LeavePerson {
+  userId: string;
+  tracked: boolean;
+  starts: string;
+  /** Oldest first. */
+  months: LeaveMonth[];
+}
+
+export interface LeaveAdjustment {
+  id: string;
+  leaveTypeId: string;
+  days: number;
+  note: string;
+  createdAt: string;
 }
 
 export interface LeaveBalance {
@@ -258,6 +302,9 @@ export interface LeaveTypeRow {
   name: string;
   annual_days: number;
   is_paid: boolean;
+  credit: "month" | "year";
+  carry_monthly: boolean;
+  carry_yearly: number | null;
 }
 
 export interface LeaveBalanceRow {
@@ -406,7 +453,15 @@ export function mapAttempt(row: AttendanceAttemptRow): AttendanceAttempt {
 }
 
 export function mapLeaveType(row: LeaveTypeRow): LeaveType {
-  return { id: row.id, name: row.name, annualDays: Number(row.annual_days), isPaid: row.is_paid };
+  return {
+    id: row.id,
+    name: row.name,
+    annualDays: Number(row.annual_days),
+    isPaid: row.is_paid,
+    credit: row.credit,
+    carryMonthly: row.carry_monthly,
+    carryYearly: row.carry_yearly === null ? null : Number(row.carry_yearly),
+  };
 }
 
 export function mapLeaveBalance(row: LeaveBalanceRow): LeaveBalance {

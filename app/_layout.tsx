@@ -10,6 +10,7 @@ import { useTaskStore } from "../src/store/taskStore";
 import { setAttendanceCompanyId } from "../src/attendance/api";
 import { setupNotifications, syncReminders } from "../src/utils/notifications";
 import { colors } from "../src/constants/colors";
+import { shadows } from "../src/constants/surfaces";
 import { forgetOpenedAt, landingRoute } from "../src/navigation/landing";
 import "../src/web/globalStyles";
 
@@ -179,9 +180,10 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 15, color: colors.muted, marginBottom: 16 },
   signOutBtn: {
     backgroundColor: colors.primary,
+    boxShadow: shadows.onColor,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   signOutText: { color: colors.white, fontWeight: "600" },
 });

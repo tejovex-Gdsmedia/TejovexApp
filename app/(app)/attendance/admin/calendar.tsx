@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { webData } from "../../../../src/web/globalStyles";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import DatePicker from "../../../../src/components/ui/DatePicker";
 import { colors } from "../../../../src/constants/colors";
+import { surfaces } from "../../../../src/constants/surfaces";
 import Screen from "../../../../src/components/layout/Screen";
 import PremiumButton from "../../../../src/components/ui/PremiumButton";
 import PremiumInput from "../../../../src/components/ui/PremiumInput";
 import { deleteCalendarDay, fetchCalendarDaysInRange, upsertCalendarDay } from "../../../../src/attendance/api";
-import { istDate } from "../../../../src/attendance/rules";
+import { istDate, WEEKLY_OFF } from "../../../../src/attendance/rules";
 import { CalendarDay, CalendarKind } from "../../../../src/attendance/types";
 import { useRequireAttendanceAdmin } from "../../../../src/attendance/useRequireAttendanceAdmin";
 import { EmptyState, ErrorState } from "../../../../src/attendance/components/StateViews";
@@ -35,7 +35,7 @@ export default function CalendarAdminScreen() {
       const from = istDate(new Date(new Date().setMonth(new Date().getMonth() - 3)));
       const to = istDate(new Date(new Date().setMonth(new Date().getMonth() + 9)));
       const rows = await fetchCalendarDaysInRange(from, to);
-      setDays(rows.sort((a, b) => a.date.localeCompare(b.date)));
+      setDays(rows.filter((d) => d.name !== WEEKLY_OFF).sort((a, b) => a.date.localeCompare(b.date)));
       setError(false);
     } finally {
       setLoading(false);
@@ -130,7 +130,7 @@ export default function CalendarAdminScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <View style={styles.card} {...webData({ row: "" })}>
+          <View style={styles.card}>
             <View>
               <Text style={styles.cardTitle}>{item.date}</Text>
               <Text style={styles.cardSubtitle}>{item.name || (item.kind === "holiday" ? "Holiday" : "Weekend")}</Text>
@@ -161,16 +161,16 @@ const styles = StyleSheet.create({
   list: { padding: 20, paddingBottom: 60 },
   headerRow: { marginBottom: 16 },
   linkText: { color: colors.primary, fontWeight: "600" },
-  form: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginTop: 10 },
+  form: { ...surfaces.raised, borderRadius: 16, padding: 16, marginTop: 10 },
   input: { marginTop: 10, marginBottom: 10 },
-  dateChip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 12 },
+  dateChip: { ...surfaces.pressed, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   chipRow: { flexDirection: "row", gap: 8, marginTop: 10 },
-  chip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
-  chipSelected: { backgroundColor: colors.primary },
+  chip: { ...surfaces.raisedSmall, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
+  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   chipTextSelected: { color: colors.white },
-  card: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
+  card: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", ...surfaces.raised, borderRadius: 16, padding: 14, marginBottom: 10 },
   cardTitle: { fontWeight: "600", color: colors.text },
   cardSubtitle: { color: colors.muted, fontSize: 13, marginTop: 4 },
   deleteText: { color: colors.danger, fontWeight: "600" },
