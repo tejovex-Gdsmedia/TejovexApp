@@ -1,7 +1,12 @@
-import { View, Text, Pressable, StyleSheet, Platform, NativeModules } from "react-native";
+import { useState } from "react";
+import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { surfaces } from "../../constants/surfaces";
 import { PickedFile } from "../../types/task";
+import AppDialog from "./AppDialog";
 
 interface Props {
   files: PickedFile[];
@@ -9,12 +14,6 @@ interface Props {
   onRemove: (index: number) => void;
   showMic?: boolean;
 }
-
-// Synchronous native-module availability check — no import, no throw
-const hasImagePicker =
-  Platform.OS !== "web" && NativeModules["ExponentImagePicker"] != null;
-const hasDocumentPicker =
-  Platform.OS !== "web" && NativeModules["ExpoDocumentPicker"] != null;
 
 /** Opens a hidden <input type="file"> on web */
 function webFilePick(
@@ -46,61 +45,50 @@ export default function AttachmentPicker({
   onRemove,
   showMic = false,
 }: Props) {
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const addPhotos = (result: ImagePicker.ImagePickerResult) => {
+    if (result.canceled) return;
+    onAdd(
+      result.assets.map((a) => ({
+        uri: a.uri,
+        name: a.fileName ?? `photo_${Date.now()}.jpg`,
+        mimeType: a.mimeType ?? "image/jpeg",
+        size: a.fileSize,
+      }))
+    );
+  };
+
   const pickFromGallery = async () => {
     if (Platform.OS === "web") {
       webFilePick("image/*,video/*", true, onAdd);
       return;
     }
-    if (!hasImagePicker) return;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const ImagePicker = require("expo-image-picker");
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) return;
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images", "videos"],
-        allowsMultipleSelection: true,
-        quality: 0.8,
-      });
-      if (!result.canceled) {
-        onAdd(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          result.assets.map((a: any) => ({
-            uri: a.uri,
-            name: a.fileName ?? `image_${Date.now()}.jpg`,
-            mimeType: a.mimeType ?? "image/jpeg",
-            size: a.fileSize,
-          }))
-        );
-      }
+      addPhotos(
+        await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ["images", "videos"],
+          allowsMultipleSelection: true,
+          quality: 0.8,
+        })
+      );
     } catch (e) {
-      console.warn("Image picker unavailable:", e);
+      console.warn("Image picker failed:", e);
+      setProblem("Could not open your photos. Please try again.");
     }
   };
 
   const takePhoto = async () => {
-    if (Platform.OS === "web") return;
-    if (!hasImagePicker) return;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const ImagePicker = require("expo-image-picker");
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) return;
-      const result = await ImagePicker.launchCameraAsync({ quality: 0.8 });
-      if (!result.canceled) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const a = result.assets[0] as any;
-        onAdd([
-          {
-            uri: a.uri,
-            name: a.fileName ?? `photo_${Date.now()}.jpg`,
-            mimeType: a.mimeType ?? "image/jpeg",
-            size: a.fileSize,
-          },
-        ]);
+      const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+      if (!granted) {
+        setProblem("Allow camera access for this app in your phone's settings.");
+        return;
       }
+      addPhotos(await ImagePicker.launchCameraAsync({ quality: 0.8 }));
     } catch (e) {
-      console.warn("Camera unavailable:", e);
+      console.warn("Camera failed:", e);
+      setProblem("Could not open the camera. Please try again.");
     }
   };
 
@@ -109,15 +97,11 @@ export default function AttachmentPicker({
       webFilePick("*/*", true, onAdd);
       return;
     }
-    if (!hasDocumentPicker) return;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const DocumentPicker = require("expo-document-picker");
       const result = await DocumentPicker.getDocumentAsync({ multiple: true });
       if (!result.canceled) {
         onAdd(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          result.assets.map((a: any) => ({
+          result.assets.map((a) => ({
             uri: a.uri,
             name: a.name,
             mimeType: a.mimeType ?? "application/octet-stream",
@@ -126,13 +110,10 @@ export default function AttachmentPicker({
         );
       }
     } catch (e) {
-      console.warn("Document picker unavailable:", e);
+      console.warn("Document picker failed:", e);
+      setProblem("Could not open your files. Please try again.");
     }
   };
-
-  // On native Expo Go where neither picker is registered, show a note
-  const showUnavailableNote =
-    Platform.OS !== "web" && !hasImagePicker && !hasDocumentPicker;
 
   return (
     <View>
@@ -147,45 +128,48 @@ export default function AttachmentPicker({
           </Pressable>
         ) : null}
         <Pressable
-          style={[styles.iconBtn, !hasImagePicker && Platform.OS !== "web" && styles.iconBtnDisabled]}
+          style={styles.iconBtn}
           onPress={pickFromGallery}
           accessibilityLabel="Pick image from gallery"
         >
           <Ionicons
             name="image-outline"
             size={22}
-            color={!hasImagePicker && Platform.OS !== "web" ? colors.muted : colors.text}
+            color={colors.text}
           />
         </Pressable>
         <Pressable
-          style={[styles.iconBtn, !hasDocumentPicker && Platform.OS !== "web" && styles.iconBtnDisabled]}
+          style={styles.iconBtn}
           onPress={pickDocument}
           accessibilityLabel="Pick document file"
         >
           <Ionicons
             name="document-outline"
             size={22}
-            color={!hasDocumentPicker && Platform.OS !== "web" ? colors.muted : colors.text}
+            color={colors.text}
           />
         </Pressable>
-        <Pressable
-          style={[styles.iconBtn, !hasImagePicker && Platform.OS !== "web" && styles.iconBtnDisabled]}
-          onPress={takePhoto}
-          accessibilityLabel="Take a photo"
-        >
-          <Ionicons
-            name="camera-outline"
-            size={22}
-            color={!hasImagePicker && Platform.OS !== "web" ? colors.muted : colors.text}
-          />
-        </Pressable>
+        {Platform.OS === "web" ? null : (
+          <Pressable
+            style={styles.iconBtn}
+            onPress={takePhoto}
+            accessibilityLabel="Take a photo"
+          >
+            <Ionicons
+              name="camera-outline"
+              size={22}
+              color={colors.text}
+            />
+          </Pressable>
+        )}
       </View>
 
-      {showUnavailableNote ? (
-        <Text style={styles.unavailableNote}>
-          Attachments require a preview build
-        </Text>
-      ) : null}
+      <AppDialog
+        visible={!!problem}
+        title="Nothing was attached"
+        message={problem ?? ""}
+        onDismiss={() => setProblem(null)}
+      />
 
       {files.map((f, i) => (
         <View key={`${f.name}-${i}`} style={styles.fileRow}>
@@ -226,27 +210,16 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...surfaces.raisedSmall,
     alignItems: "center",
     justifyContent: "center",
-  },
-  iconBtnDisabled: { opacity: 0.4 },
-  unavailableNote: {
-    fontSize: 12,
-    color: colors.muted,
-    marginTop: 6,
-    fontStyle: "italic",
   },
   fileRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...surfaces.raisedSmall,
+    borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
     marginTop: 6,

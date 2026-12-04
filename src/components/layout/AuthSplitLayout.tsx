@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { colors } from "../../constants/colors";
+import { shadows } from "../../constants/surfaces";
 import { webData } from "../../web/globalStyles";
 import Facet from "../brand/Facet";
 
@@ -49,7 +50,10 @@ const styles = StyleSheet.create({
   panel: {
     width: "42%",
     maxWidth: 620,
+    margin: 24,
     padding: 48,
+    borderRadius: 24,
+    boxShadow: shadows.onColor,
     justifyContent: "flex-end",
     backgroundColor: colors.primaryDeep,
     overflow: "hidden",

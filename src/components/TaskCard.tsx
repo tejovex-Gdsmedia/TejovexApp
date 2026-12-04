@@ -2,6 +2,7 @@ import { View, Text, Pressable, StyleSheet, useWindowDimensions } from "react-na
 import { Ionicons } from "@expo/vector-icons";
 import { Task, Status, dueState } from "../types/task";
 import { colors } from "../constants/colors";
+import { surfaces } from "../constants/surfaces";
 import { webData } from "../web/globalStyles";
 import Avatar from "./ui/Avatar";
 import StatusPill, { PillTone } from "./ui/StatusPill";
@@ -133,7 +134,7 @@ const styles = StyleSheet.create({
   titleDone: { color: colors.muted },
   sub: { fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2 },
   overdue: { color: colors.danger, fontWeight: "600" },
-  start: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  start: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, ...surfaces.raisedSmall },
   startText: { fontSize: 12, lineHeight: 16, fontWeight: "600", color: colors.text },
   assignee: { width: 148, flexDirection: "row", alignItems: "center", gap: 8 },
   assigneeName: { flex: 1, fontSize: 13, color: colors.muted },

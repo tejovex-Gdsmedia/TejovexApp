@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../../src/context/AuthContext";
 import { useTaskStore } from "../../../src/store/taskStore";
 import { colors } from "../../../src/constants/colors";
+import { shadows, surfaces } from "../../../src/constants/surfaces";
 import { isWeb, useIsDesktopWeb } from "../../../src/constants/layout";
 import { Task, dueState } from "../../../src/types/task";
 import { webData } from "../../../src/web/globalStyles";
@@ -233,10 +234,8 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 38,
     paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.card,
+    borderRadius: 10,
+    ...surfaces.pressed,
   },
   search: { flex: 1, minWidth: 0, height: 36, padding: 0, fontSize: 14, color: colors.text },
   newTask: {
@@ -246,8 +245,9 @@ const styles = StyleSheet.create({
     height: 38,
     paddingLeft: 12,
     paddingRight: 16,
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: colors.primary,
+    boxShadow: shadows.onColor,
   },
   newTaskText: { fontSize: 13, fontWeight: "600", color: colors.white },
   fab: {
@@ -260,10 +260,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.16,
-    shadowRadius: 32,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 4,
+    boxShadow: shadows.onColor,
   },
 });

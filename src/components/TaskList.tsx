@@ -2,6 +2,7 @@ import { ReactElement } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { colors } from "../constants/colors";
+import { surfaces } from "../constants/surfaces";
 import { isWeb } from "../constants/layout";
 import { Status, Task } from "../types/task";
 import TaskCard from "./TaskCard";
@@ -38,12 +39,12 @@ export default function TaskList({
       {...(isWeb ? {} : { refreshing: loading, onRefresh })}
       ListHeaderComponent={header}
       ListEmptyComponent={
-        <View style={[styles.item, styles.first, styles.last, styles.empty]}>
+        <View style={[styles.item, styles.empty]}>
           <Text style={styles.emptyText}>{loading ? "Loading tasks…" : emptyText}</Text>
         </View>
       }
-      renderItem={({ item, index }) => (
-        <View style={[styles.item, index === 0 && styles.first, index === tasks.length - 1 && styles.last]}>
+      renderItem={({ item }) => (
+        <View style={styles.item}>
           <TaskCard
             task={item}
             showAssignee={showAssignee}
@@ -60,15 +61,11 @@ export default function TaskList({
 const styles = StyleSheet.create({
   content: { padding: isWeb ? 24 : 16, paddingBottom: isWeb ? 88 : 140 },
   item: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
+    ...surfaces.raised,
+    borderRadius: 16,
+    marginBottom: 14,
     overflow: "hidden",
   },
-  first: { borderTopWidth: 1, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
-  last: { borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
   empty: { paddingVertical: 48, paddingHorizontal: 24 },
   emptyText: { textAlign: "center", fontSize: 14, lineHeight: 20, color: colors.muted },
 });

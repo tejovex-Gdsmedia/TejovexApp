@@ -18,12 +18,12 @@ input, textarea { outline: none; }
 [data-on-deep] :focus-visible { outline-color: ${colors.white}; }
 
 [role="button"], [role="tab"], [role="link"], a, input, textarea, [data-hover] {
-  transition: background-color 140ms ${EASE}, border-color 140ms ${EASE}, color 140ms ${EASE},
+  transition: background-color 140ms ${EASE}, box-shadow 140ms ${EASE}, border-color 140ms ${EASE}, color 140ms ${EASE},
     filter 140ms ${EASE}, transform 140ms ${EASE};
 }
 @media (hover: hover) {
   [role="button"]:not([data-hover]):not([aria-disabled="true"]):hover { filter: brightness(0.95); }
-  [data-hover="row"]:hover { background-color: ${colors.background}; }
+  [data-hover="row"]:hover { background-color: ${colors.backgroundAlt}; }
   [data-hover="quiet"]:hover { background-color: ${colors.backgroundAlt}; }
   [data-hover="primary"]:hover { background-color: ${colors.primaryHover}; }
   [data-hover="danger"]:hover { background-color: ${colors.dangerTint}; }
@@ -51,11 +51,6 @@ input, textarea { outline: none; }
 /* Keep page content at a readable width while the whole page still scrolls. */
 [data-page="wide"] > div:not([data-centered]) > div:not([role="button"]) { width: 100%; max-width: 1200px; margin-left: auto; margin-right: auto; }
 [data-page="narrow"] > div:not([data-centered]) > div:not([role="button"]) { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
-
-/* List items drawn as one table instead of a stack of separate boxes. */
-[data-row] { border-radius: 0 !important; margin-bottom: -1px !important; }
-div:first-child > [data-row], :not(:has(> [data-row])) + div > [data-row] { border-top-left-radius: 12px !important; border-top-right-radius: 12px !important; }
-div:not(:has(+ div > [data-row])) > [data-row] { border-bottom-left-radius: 12px !important; border-bottom-right-radius: 12px !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

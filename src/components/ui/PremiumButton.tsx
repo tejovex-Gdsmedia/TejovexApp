@@ -9,6 +9,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { colors } from "../../constants/colors";
+import { shadows, surfaces } from "../../constants/surfaces";
 import { webData } from "../../web/globalStyles";
 
 interface PremiumButtonProps {
@@ -50,11 +51,12 @@ export default function PremiumButton({
         {...webData({ hover: isDanger ? "danger" : isOutline ? "quiet" : "primary" })}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
-        style={[
+        style={({ pressed }) => [
           styles.base,
           isOutline && styles.outline,
           isDanger && styles.danger,
           !isOutline && !isDanger && styles.primary,
+          pressed && (isOutline || isDanger) && styles.pressed,
           (disabled || loading) && styles.disabled,
         ]}
       >
@@ -79,22 +81,16 @@ export default function PremiumButton({
 const styles = StyleSheet.create({
   base: {
     minHeight: 44,
-    borderRadius: 8,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 24,
   },
-  primary: { backgroundColor: colors.primary },
-  outline: {
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  danger: {
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.danger,
-  },
+  primary: { backgroundColor: colors.primary, borderColor: colors.primary, boxShadow: shadows.onColor },
+  outline: { ...surfaces.raisedSmall },
+  danger: { ...surfaces.raisedSmall },
+  pressed: { boxShadow: shadows.pressed },
   disabled: { opacity: 0.6 },
   label: { color: colors.white, fontSize: 14, fontWeight: "600" },
   outlineLabel: { color: colors.text },

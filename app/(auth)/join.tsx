@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInputPr
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { colors } from "../../src/constants/colors";
+import { surfaces } from "../../src/constants/surfaces";
 import { isWeb } from "../../src/constants/layout";
 import { supabase } from "../../src/lib/supabase";
 import AuthSplitLayout from "../../src/components/layout/AuthSplitLayout";
@@ -236,12 +237,10 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.card,
+    borderRadius: 10,
+    ...surfaces.raisedSmall,
   },
-  choiceOn: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
+  choiceOn: { ...surfaces.pressed, borderColor: colors.primary },
   choiceText: { fontSize: 14, color: colors.text },
   choiceTextOn: { color: colors.primary, fontWeight: "600" },
   submit: { marginTop: 32 },
@@ -250,10 +249,8 @@ const styles = StyleSheet.create({
   loginCard: {
     marginTop: 20,
     padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
+    borderRadius: 16,
+    ...surfaces.pressed,
   },
   loginLabel: { fontSize: 13, color: colors.muted },
   loginGap: { marginTop: 12 },

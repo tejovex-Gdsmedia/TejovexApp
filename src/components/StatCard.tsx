@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet } from "react-native";
 import { colors } from "../constants/colors";
+import { surfaces } from "../constants/surfaces";
 
 interface Props {
   label: string;
@@ -19,8 +20,8 @@ export default function StatCard({ label, value, color = colors.primary }: Props
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: 12,
+    ...surfaces.raised,
+    borderRadius: 16,
     padding: 16,
     alignItems: "center",
     margin: 4,

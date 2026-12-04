@@ -22,7 +22,7 @@ import {
 } from "../types/task";
 import { registerPushToken, setupNotifications } from "../utils/notifications";
 import { recordPunch } from "../attendance/api";
-import { enforceWebLoginRestrictions, setWebPunching, webPunching } from "../attendance/webLoginGuard";
+import { enforceWebLoginRestrictions } from "../attendance/webLoginGuard";
 
 interface AuthContextValue {
   session: Session | null;
@@ -57,6 +57,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [needsCompany, setNeedsCompany] = useState(false);
   // Same flag as `signingUp`, readable from the auth listener below.
   const signingUpRef = useRef(false);
+  /** The user whose profile is on screen. */
+  const loadedUserRef = useRef<string | null>(null);
 
   const loadProfile = useCallback(async (userId: string) => {
     const { data, error } = await supabase
@@ -67,12 +69,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (error) {
       console.warn("Failed to load profile:", error.message);
+      loadedUserRef.current = null;
       setProfile(null);
       setCompany(null);
       setNeedsCompany(false);
       return;
     }
 
+    loadedUserRef.current = userId;
     const row = data as ProfileRow;
     setProfile(mapProfile(row));
 
@@ -124,6 +128,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: subscription } = supabase.auth.onAuthStateChange(
       (_event, newSession) => {
         if (!isMounted) return;
+        // Supabase also reports a sign-in when the browser tab or app is
+        // reopened, and when it renews the session. The spinner below would
+        // rebuild every screen and land on Home.
+        if (newSession && newSession.user.id === loadedUserRef.current) {
+          setSession(newSession);
+          return;
+        }
+        loadedUserRef.current = null;
         // Keep the loading spinner visible while we fetch the profile.
         // Without this, React renders once with session set but profile null,
         // which briefly shows the "Unable to load your profile" error screen.
@@ -198,8 +210,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (error) throw error;
 
-    if (Platform.OS === "web") setWebPunching(webCheckIn);
-
     if (webCheckIn) {
       // Best-effort auto check-in: a business-rule response (already
       // checked in today, non-working day, wfh with no office, etc.) is
@@ -270,19 +280,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    // Auto check-out on explicit logout only (web portal, and only when Web
-    // Access was on at sign-in; never on tab/
-    // browser close, since that never calls this). Best-effort: a
-    // rejection must never block signing out.
-    if (Platform.OS === "web" && webPunching()) {
-      setWebPunching(false);
-      try {
-        await recordPunch({ type: "check_out", method: "web" });
-      } catch {
-        // ignored — see above
-      }
-    }
-
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
   }, []);

@@ -3,19 +3,23 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import AppDialog from "../../components/ui/AppDialog";
 import DatePicker from "../../components/ui/DatePicker";
 import { colors } from "../../constants/colors";
+import { surfaces } from "../../constants/surfaces";
 import PremiumButton from "../../components/ui/PremiumButton";
 import PremiumInput from "../../components/ui/PremiumInput";
 import { RequestStatusBadge } from "./StatusBadge";
 import { EmptyState, ErrorState } from "./StateViews";
-import { applyLeaveRequest, fetchLeaveTypes, fetchMyLeaveBalances, fetchMyLeaveRequests } from "../api";
+import { applyLeaveRequest, fetchLeaveTracker, fetchLeaveTypes, fetchMyLeaveBalances, fetchMyLeaveRequests } from "../api";
 import { istDate } from "../rules";
-import { LeaveBalance, LeaveRequest, LeaveType } from "../types";
+import { LeaveBalance, LeavePerson, LeaveRequest, LeaveType } from "../types";
+import LeaveSummary from "./leave/LeaveSummary";
 
 export default function LeavesTab({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
   const [balances, setBalances] = useState<LeaveBalance[]>([]);
+  /** Only while the company tracks leave. */
+  const [tracked, setTracked] = useState<LeavePerson | null>(null);
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
 
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
@@ -30,11 +34,13 @@ export default function LeavesTab({ userId }: { userId: string }) {
   const load = useCallback(async () => {
     try {
       const year = new Date().getFullYear();
-      const [types, bals, reqs] = await Promise.all([
+      const [types, bals, reqs, people] = await Promise.all([
         fetchLeaveTypes(),
         fetchMyLeaveBalances(userId, year),
         fetchMyLeaveRequests(userId),
+        fetchLeaveTracker(userId),
       ]);
+      setTracked(people[0] ?? null);
       setLeaveTypes(types);
       setBalances(bals);
       setRequests(reqs);
@@ -88,24 +94,33 @@ export default function LeavesTab({ userId }: { userId: string }) {
         message={dialog?.message ?? ""}
         onDismiss={() => setDialog(null)}
       />
-      <View style={styles.balancesRow}>
-        {balances.length === 0 ? (
-          <EmptyState icon="calendar-outline" message="Your balances haven't been set up yet. Contact HR." />
-        ) : (
-          balances.map((b) => {
-            const type = leaveTypes.find((t) => t.id === b.leaveTypeId);
-            return (
-              <View key={b.id} style={styles.balanceCard}>
-                <Text style={styles.balanceValue}>{(b.allocated - b.used).toString()}</Text>
-                <Text style={styles.balanceLabel}>{type?.name ?? "Leave"} left</Text>
-                <Text style={styles.balanceSub}>
-                  {b.used} used / {b.allocated} allocated
-                </Text>
-              </View>
-            );
-          })
-        )}
-      </View>
+      {tracked ? (
+        <View style={styles.tracked}>
+          <LeaveSummary person={tracked} />
+          {tracked.months.some((m) => !m.closed && m.missed.length > 0) ? (
+            <Text style={styles.hint}>Is a missed day wrong? Ask for a correction in Regularize.</Text>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.balancesRow}>
+          {balances.length === 0 ? (
+            <EmptyState icon="calendar-outline" message="Your balances haven't been set up yet. Contact HR." />
+          ) : (
+            balances.map((b) => {
+              const type = leaveTypes.find((t) => t.id === b.leaveTypeId);
+              return (
+                <View key={b.id} style={styles.balanceCard}>
+                  <Text style={styles.balanceValue}>{(b.allocated - b.used).toString()}</Text>
+                  <Text style={styles.balanceLabel}>{type?.name ?? "Leave"} left</Text>
+                  <Text style={styles.balanceSub}>
+                    {b.used} used / {b.allocated} allocated
+                  </Text>
+                </View>
+              );
+            })
+          )}
+        </View>
+      )}
 
       <View style={styles.form}>
         <Text style={styles.label}>Leave type</Text>
@@ -180,19 +195,21 @@ export default function LeavesTab({ userId }: { userId: string }) {
 
 const styles = StyleSheet.create({
   spinner: { marginTop: 40 },
+  tracked: { gap: 8 },
+  hint: { fontSize: 13, lineHeight: 20, color: colors.muted },
   balancesRow: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
-  balanceCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, flexGrow: 1, alignItems: "center" },
+  balanceCard: { ...surfaces.raised, borderRadius: 16, padding: 16, flexGrow: 1, alignItems: "center" },
   balanceValue: { fontSize: 24, fontWeight: "600", color: colors.primary },
   balanceLabel: { fontSize: 12, color: colors.muted, marginTop: 4, textAlign: "center" },
   balanceSub: { fontSize: 11, color: colors.muted, marginTop: 2 },
-  form: { width: "100%", maxWidth: 640, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginTop: 16 },
+  form: { width: "100%", maxWidth: 640, ...surfaces.raised, borderRadius: 16, padding: 16, marginTop: 16 },
   label: { fontSize: 13, fontWeight: "600", color: colors.text, marginTop: 10, marginBottom: 6 },
   typeRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  typeChip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
-  typeChipSelected: { backgroundColor: colors.primary },
+  typeChip: { ...surfaces.raisedSmall, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
+  typeChipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   typeChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   typeChipTextSelected: { color: colors.white },
-  dateChip: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
+  dateChip: { ...surfaces.pressed, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13 },
   halfDayRow: { flexDirection: "row", alignItems: "center", marginTop: 14, gap: 10 },
   checkbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: colors.border },
@@ -203,8 +220,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
-    borderRadius: 12,
+    ...surfaces.raised,
+    borderRadius: 16,
     padding: 14,
     marginBottom: 10,
   },

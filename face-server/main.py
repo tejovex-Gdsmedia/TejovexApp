@@ -3,7 +3,7 @@ import io
 import urllib.request
 import zipfile
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 import cv2
 import onnxruntime as ort
 from fastapi import FastAPI, File, UploadFile, Form, Header, HTTPException
@@ -22,14 +22,22 @@ SSD_PROTO_URL   = "https://raw.githubusercontent.com/opencv/opencv/master/sample
 SSD_WEIGHTS_URL = "https://github.com/opencv/opencv_3rdparty/raw/dnn_samples_face_detector_20170830/res10_300x300_ssd_iter_140000.caffemodel"
 BUFFALO_L_URL   = "https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip"
 
+ANTI_SPOOF_URL  = "https://github.com/yakhyo/face-anti-spoofing/releases/download/weights/"
+
 SSD_PROTO_PATH   = os.path.join(MODELS_DIR, "deploy.prototxt")
 SSD_WEIGHTS_PATH = os.path.join(MODELS_DIR, "res10_300x300_ssd_iter_140000.caffemodel")
 ARCFACE_PATH     = os.path.join(MODELS_DIR, "w600k_r50.onnx")
 
+# Anti-spoofing models, and how much of the photo around the face each one looks at.
+ANTI_SPOOF_MODELS = {"MiniFASNetV2.onnx": 2.7, "MiniFASNetV1SE.onnx": 4.0}
+
 SIMILARITY_THRESHOLD = 0.40
+# Average score for "real person". Raise it if photos get through, lower it if real people are refused.
+LIVE_THRESHOLD = 0.50
 
 face_detector: cv2.dnn.Net | None = None
 arcface_session: ort.InferenceSession | None = None
+anti_spoof: list[tuple[ort.InferenceSession, float]] = []
 
 
 def _download(url: str, dest: str) -> None:
@@ -39,7 +47,7 @@ def _download(url: str, dest: str) -> None:
 
 
 def ensure_models() -> None:
-    global face_detector, arcface_session
+    global face_detector, arcface_session, anti_spoof
 
     if not os.path.exists(SSD_PROTO_PATH):
         _download(SSD_PROTO_URL, SSD_PROTO_PATH)
@@ -54,8 +62,16 @@ def ensure_models() -> None:
             z.extract("w600k_r50.onnx", MODELS_DIR)
         os.remove(zip_path)
 
+    for name in ANTI_SPOOF_MODELS:
+        if not os.path.exists(os.path.join(MODELS_DIR, name)):
+            _download(ANTI_SPOOF_URL + name, os.path.join(MODELS_DIR, name))
+
     face_detector = cv2.dnn.readNetFromCaffe(SSD_PROTO_PATH, SSD_WEIGHTS_PATH)
     arcface_session = ort.InferenceSession(ARCFACE_PATH, providers=["CPUExecutionProvider"])
+    anti_spoof = [
+        (ort.InferenceSession(os.path.join(MODELS_DIR, name), providers=["CPUExecutionProvider"]), scale)
+        for name, scale in ANTI_SPOOF_MODELS.items()
+    ]
     print("Models ready.")
 
 
@@ -111,7 +127,7 @@ def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
 
 
-def detect_and_crop_face(img_bgr: np.ndarray) -> np.ndarray | None:
+def detect_face(img_bgr: np.ndarray) -> tuple[int, int, int, int] | None:
     h, w = img_bgr.shape[:2]
     blob = cv2.dnn.blobFromImage(img_bgr, 1.0, (300, 300), (104.0, 177.0, 123.0))
     face_detector.setInput(blob)
@@ -126,13 +142,48 @@ def detect_and_crop_face(img_bgr: np.ndarray) -> np.ndarray | None:
             y1 = int(dets[0, 0, i, 4] * h)
             x2 = int(dets[0, 0, i, 5] * w)
             y2 = int(dets[0, 0, i, 6] * h)
-            pad = int((x2 - x1) * 0.1)
-            best_box = (max(0, x1 - pad), max(0, y1 - pad), min(w, x2 + pad), min(h, y2 + pad))
+            best_box = (x1, y1, x2, y2)
+    return best_box
 
-    if best_box is None:
-        return None
-    x1, y1, x2, y2 = best_box
-    return cv2.resize(img_bgr[y1:y2, x1:x2], (112, 112))
+
+def crop_face(img_bgr: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray:
+    h, w = img_bgr.shape[:2]
+    x1, y1, x2, y2 = box
+    pad = int((x2 - x1) * 0.1)
+    return cv2.resize(img_bgr[max(0, y1 - pad):min(h, y2 + pad), max(0, x1 - pad):min(w, x2 + pad)], (112, 112))
+
+
+def live_score(img_bgr: np.ndarray, box: tuple[int, int, int, int]) -> float:
+    """How likely this is a real person, not a printed photo or a screen (0 to 1)."""
+    h, w = img_bgr.shape[:2]
+    x1, y1, x2, y2 = box
+    face_w, face_h = x2 - x1, y2 - y1
+    scores = []
+    for session, scale in anti_spoof:
+        scale = min((h - 1) / face_h, (w - 1) / face_w, scale)
+        crop_w, crop_h = int(face_w * scale), int(face_h * scale)
+        # Centred on the face, moved back inside the photo where it would stick out.
+        left = min(max(0, (x1 + x2 - crop_w) // 2), w - crop_w)
+        top = min(max(0, (y1 + y2 - crop_h) // 2), h - crop_h)
+        crop = cv2.resize(img_bgr[top:top + crop_h, left:left + crop_w], (80, 80), interpolation=cv2.INTER_AREA)
+        model_input = np.transpose(crop.astype(np.float32), (2, 0, 1))[np.newaxis, ...]
+        out = session.run(None, {session.get_inputs()[0].name: model_input})[0][0]
+        odds = np.exp(out - out.max())
+        scores.append(float(odds[1] / odds.sum()))
+    return sum(scores) / len(scores)
+
+
+def read_live_face(data: bytes) -> np.ndarray:
+    """The cropped face from a photo, refused if it isn't a real person."""
+    img_bgr = bytes_to_bgr(data)
+    box = detect_face(img_bgr)
+    if box is None:
+        raise HTTPException(400, "No face detected. Use a clear, well-lit photo, looking straight at the camera.")
+    score = live_score(img_bgr, box)
+    print(f"Live score: {score:.2f}")
+    if score < LIVE_THRESHOLD:
+        raise HTTPException(400, "This looks like a photo or a screen. Try again in good light, with your whole face in view.")
+    return crop_face(img_bgr, box)
 
 
 def get_embedding(face_112_bgr: np.ndarray) -> list[float]:
@@ -145,7 +196,8 @@ def get_embedding(face_112_bgr: np.ndarray) -> list[float]:
 
 
 def bytes_to_bgr(data: bytes) -> np.ndarray:
-    img = Image.open(io.BytesIO(data)).convert("RGB")
+    # Phones may save the photo sideways with a "rotate me" tag.
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
     return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
 
 
@@ -176,11 +228,7 @@ async def enroll_face(
     if already_enrolled and not unlocked:
         raise HTTPException(403, "Face already enrolled. Contact HR to re-enroll.")
 
-    img_bgr = bytes_to_bgr(await file.read())
-    face = detect_and_crop_face(img_bgr)
-    if face is None:
-        raise HTTPException(400, "No face detected. Use a clear, well-lit frontal photo.")
-    embedding = get_embedding(face)
+    embedding = get_embedding(read_live_face(await file.read()))
     get_supabase().table("face_embeddings").upsert(
         {"user_id": user_id, "embedding": embedding}, on_conflict="user_id"
     ).execute()
@@ -197,11 +245,7 @@ async def verify_face(
     if caller_id != user_id:
         raise HTTPException(403, "You may only verify your own face.")
 
-    img_bgr = bytes_to_bgr(await file.read())
-    face = detect_and_crop_face(img_bgr)
-    if face is None:
-        raise HTTPException(400, "No face detected in the photo.")
-    query_emb = np.array(get_embedding(face))
+    query_emb = np.array(get_embedding(read_live_face(await file.read())))
 
     result = (
         get_supabase().table("face_embeddings")

@@ -1,71 +1,58 @@
-// Offline queue for punches (PRD 9: "Offline punches are saved on the
-// device and sent later. The server keeps the once-per-day rule.").
-// Safe to retry blindly: record_punch() is idempotent per day — a retried
-// check-in that already succeeded just comes back as "already_checked_in".
+// Check-ins made while the phone had no internet. The server can't confirm
+// them afterwards, so they're sent as correction requests with their
+// original time, for a manager and HR to approve.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { recordPunch } from "./api";
+import { applyRegularizationRequest, fetchMyRegularizationRequests } from "./api";
+import { istDate } from "./rules";
 import { PunchType } from "./types";
 
 const STORAGE_KEY = "attendance:punch-queue";
 
-export interface QueuedPunch {
-  id: string;
+interface SavedPunch {
+  userId: string;
   type: PunchType;
-  lat: number | null;
-  lng: number | null;
-  method: "biometric" | "face";
-  deviceId?: string | null;
+  /** When the person checked in or out. */
   queuedAt: string;
 }
 
-export async function getQueuedPunches(): Promise<QueuedPunch[]> {
+async function getSaved(): Promise<SavedPunch[]> {
   const raw = await AsyncStorage.getItem(STORAGE_KEY);
-  return raw ? (JSON.parse(raw) as QueuedPunch[]) : [];
+  return raw ? (JSON.parse(raw) as SavedPunch[]) : [];
 }
 
-async function saveQueue(queue: QueuedPunch[]): Promise<void> {
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(queue));
+export async function queuePunch(userId: string, type: PunchType): Promise<void> {
+  const saved = await getSaved();
+  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify([...saved, { userId, type, queuedAt: new Date().toISOString() }]));
 }
 
-export async function queuePunch(entry: Omit<QueuedPunch, "id" | "queuedAt">): Promise<void> {
-  const queue = await getQueuedPunches();
-  queue.push({ ...entry, id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, queuedAt: new Date().toISOString() });
-  await saveQueue(queue);
-}
+let sending = false;
 
-/** Attempts to send every queued punch. Entries that succeed (or are now
- *  moot, e.g. already recorded) are removed; entries that fail again stay
- *  queued for the next retry. Returns how many were cleared. */
-export async function flushPunchQueue(): Promise<number> {
-  const queue = await getQueuedPunches();
-  if (queue.length === 0) return 0;
-
-  const remaining: QueuedPunch[] = [];
-  let cleared = 0;
-
-  for (const entry of queue) {
-    try {
-      const result = await recordPunch({
-        type: entry.type,
-        lat: entry.lat,
-        lng: entry.lng,
-        method: entry.method,
-        deviceId: entry.deviceId,
-      });
-      // Any server response (accept or a business-rule rejection like
-      // already_checked_in) means the server has decided — drop it from
-      // the queue either way. Only a network/transport failure keeps it.
-      if (result) {
-        cleared += 1;
-        continue;
+/** Sends this person's saved check-ins. Any that can't be sent wait for the next try. */
+export async function sendSavedPunches(userId: string): Promise<void> {
+  if (sending) return;
+  sending = true;
+  try {
+    const mine = (await getSaved()).filter((p) => p.userId === userId);
+    if (mine.length === 0) return;
+    // A request can arrive even when its reply is lost, so check before sending again.
+    const sent = new Set(
+      (await fetchMyRegularizationRequests(userId)).map((r) => `${r.type} ${new Date(r.requestedTime).getTime()}`)
+    );
+    for (const punch of mine) {
+      if (!sent.has(`${punch.type} ${new Date(punch.queuedAt).getTime()}`)) {
+        const result = await applyRegularizationRequest({
+          punchDate: istDate(new Date(punch.queuedAt)),
+          type: punch.type,
+          requestedTime: punch.queuedAt,
+          reason: "Saved on the phone while offline",
+        });
+        if (!result.ok && result.reason === "error") continue;
       }
-      remaining.push(entry);
-    } catch {
-      remaining.push(entry);
+      const rest = (await getSaved()).filter((p) => p.userId !== userId || p.queuedAt !== punch.queuedAt);
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
     }
+  } finally {
+    sending = false;
   }
-
-  await saveQueue(remaining);
-  return cleared;
 }

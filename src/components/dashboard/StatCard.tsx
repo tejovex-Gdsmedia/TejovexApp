@@ -1,6 +1,7 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { surfaces } from "../../constants/surfaces";
 
 interface StatCardProps {
   label: string;
@@ -42,14 +43,9 @@ const styles = StyleSheet.create({
   card: {
     flexGrow: 1,
     flexBasis: "47%",
-    backgroundColor: colors.card,
+    ...surfaces.raised,
     borderRadius: 20,
     padding: 16,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 1,
   },
   highlighted: {
     backgroundColor: colors.primaryDeep,
@@ -61,7 +57,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: colors.backgroundAlt,
+    ...surfaces.raised,
     alignItems: "center",
     justifyContent: "center",
   },

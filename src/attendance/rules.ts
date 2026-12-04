@@ -17,6 +17,9 @@ export type DayStatus =
 
 export type WorkMode = "office" | "wfh";
 
+/** Name of the calendar days that fill_weekly_offs() adds by itself. Lists of holidays leave them out. */
+export const WEEKLY_OFF = "Weekly off";
+
 export interface ShiftConfig {
   /** "HH:mm", 24-hour. */
   startTime: string;

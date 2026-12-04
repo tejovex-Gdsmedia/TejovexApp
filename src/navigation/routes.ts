@@ -88,6 +88,13 @@ export function sidebarSections(role: Role): NavSection[] {
               },
               APPROVALS,
               {
+                label: "Leave",
+                href: "/attendance/admin/leave" as Href,
+                icon: "calendar-outline" as IconName,
+                activeIcon: "calendar" as IconName,
+                match: /^\/attendance\/admin\/leave$/,
+              },
+              {
                 label: "Reports",
                 href: "/attendance/admin/reports" as Href,
                 icon: "bar-chart-outline" as IconName,
@@ -168,7 +175,7 @@ const PAGES: [RegExp, PageMeta][] = [
   [/^\/attendance\/admin\/offices$/, { title: "Offices", parent: ADMIN }],
   [/^\/attendance\/admin\/shifts$/, { title: "Shifts", parent: ADMIN }],
   [/^\/attendance\/admin\/calendar$/, { title: "Calendar", parent: ADMIN }],
-  [/^\/attendance\/admin\/leave-types$/, { title: "Leave types", parent: ADMIN }],
+  [/^\/attendance\/admin\/leave$/, { title: "Leave" }],
   [/^\/attendance\/admin\/blocked-attempts$/, { title: "Blocked attempts", parent: ADMIN }],
   [/^\/attendance\/admin\/audit-log$/, { title: "Audit log", parent: ADMIN }],
 ];

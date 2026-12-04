@@ -6,15 +6,18 @@ import {
   Pressable,
   StyleSheet,
   ScrollView,
+  Linking,
 } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "../../../src/context/AuthContext";
 import { useTaskStore } from "../../../src/store/taskStore";
 import { isWeb } from "../../../src/constants/layout";
 import { colors } from "../../../src/constants/colors";
+import { shadows, surfaces } from "../../../src/constants/surfaces";
 import StatusPill from "../../../src/components/ui/StatusPill";
 import { formatDate, formatDateTime, relativeTime } from "../../../src/utils/dates";
-import { ActivityEntry, Comment, Frequency, PickedFile, Priority, Status } from "../../../src/types/task";
+import { ActivityEntry, Comment, Frequency, PickedFile, Priority, Status, TaskAttachment } from "../../../src/types/task";
+import { fetchTaskAttachments } from "../../../src/utils/storage";
 import AppDialog from "../../../src/components/ui/AppDialog";
 import CompletionModal from "../../../src/components/ui/CompletionModal";
 import { goBack } from "../../../src/navigation/goBack";
@@ -59,6 +62,7 @@ export default function TaskDetailScreen() {
   const deleteTask = useTaskStore((s) => s.deleteTask);
   const completeTask = useTaskStore((s) => s.completeTask);
 
+  const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
   const [commentBody, setCommentBody] = useState("");
   const [newChecklistText, setNewChecklistText] = useState("");
   const [checklistOpen, setChecklistOpen] = useState(true);
@@ -82,6 +86,11 @@ export default function TaskDetailScreen() {
     }
     if (isManager && profiles.length === 0) fetchProfiles();
   }, [id, fetchComments, fetchActivity, isManager, profiles.length, fetchProfiles]);
+
+  const loadAttachments = useCallback(() => {
+    if (id) fetchTaskAttachments(id).then(setAttachments);
+  }, [id]);
+  useEffect(loadAttachments, [loadAttachments]);
 
   const canView = !!task;
   const canChangeStatus = isManager || task?.assigneeId === profile?.id;
@@ -201,6 +210,7 @@ export default function TaskDetailScreen() {
         onSubmit={async (remark: string, attachments: PickedFile[]) => {
           await completeTask(task.id, remark, attachments);
           setShowCompletionModal(false);
+          loadAttachments();
         }}
       />
       <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content}>
@@ -371,6 +381,22 @@ export default function TaskDetailScreen() {
             </View>
           </View>
         </View>
+
+        {attachments.length > 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionLabel}>Files</Text>
+            {attachments.map((file) => (
+              <Pressable
+                key={file.id}
+                style={styles.fileRow}
+                onPress={() => Linking.openURL(file.url)}
+                accessibilityRole="link"
+              >
+                <Text style={styles.fileName}>{file.fileName}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
 
         <View style={styles.card}>
         <Pressable
@@ -544,10 +570,8 @@ const styles = StyleSheet.create({
   titleBlock: { marginBottom: 8 },
   taskNumberBadge: {
     alignSelf: "flex-start",
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
+    ...surfaces.pressed,
+    borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 2,
     marginBottom: 6,
@@ -555,7 +579,7 @@ const styles = StyleSheet.create({
   taskNumberText: { fontSize: 12, fontWeight: "600", color: colors.primary },
   title: { fontSize: 24, fontWeight: "600", color: colors.text },
   description: { fontSize: 15, color: colors.muted, marginTop: 8 },
-  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 16, marginTop: 16 },
+  card: { ...surfaces.raised, borderRadius: 16, padding: 16, marginTop: 16 },
   pushRight: { marginLeft: "auto" },
   sectionLabel: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, marginBottom: 6 },
   infoRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 16, minHeight: 34 },
@@ -569,14 +593,14 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     minHeight: 36,
     justifyContent: "center",
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderRadius: 10,
+    ...surfaces.raisedSmall,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontSize: 13, fontWeight: "600", color: colors.text },
   chipTextActive: { color: colors.white },
+  fileRow: { minHeight: 40, justifyContent: "center" },
+  fileName: { fontSize: 14, color: colors.primary, fontWeight: "600" },
   plainValue: { fontSize: 14, color: colors.text },
   actionsRow: { flexDirection: "row", gap: 8, marginTop: 16, flexWrap: "wrap" },
   actionBtn: {
@@ -584,10 +608,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minHeight: 44,
     justifyContent: "center",
-    borderRadius: 8,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 10,
+    ...surfaces.raisedSmall,
   },
   completeBtn: { backgroundColor: colors.status.complete, borderColor: colors.status.complete },
   actionText: { fontSize: 14, fontWeight: "600", color: colors.text },
@@ -612,15 +634,13 @@ const styles = StyleSheet.create({
   addChecklistRow: { flexDirection: "row", gap: 8, marginTop: 8 },
   checklistInput: {
     flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...surfaces.pressed,
+    borderRadius: 10,
     padding: 10,
     fontSize: 14,
     color: colors.text,
   },
-  addBtn: { paddingHorizontal: 14, justifyContent: "center", borderRadius: 8, backgroundColor: colors.primary },
+  addBtn: { paddingHorizontal: 14, justifyContent: "center", borderRadius: 10, backgroundColor: colors.primary, boxShadow: shadows.onColor },
   addBtnText: { color: colors.white, fontWeight: "600", fontSize: 13 },
   activityRow: { flexDirection: "row", gap: 10, paddingVertical: 8 },
   avatar: {
@@ -628,6 +648,7 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     backgroundColor: colors.primary,
+    boxShadow: shadows.onColor,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -636,9 +657,7 @@ const styles = StyleSheet.create({
   activityHeaderRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   activityActor: { fontSize: 13, fontWeight: "600", color: colors.text },
   kindBadge: {
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...surfaces.pressed,
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 1,
@@ -646,22 +665,20 @@ const styles = StyleSheet.create({
   kindBadgeText: { fontSize: 10, color: colors.muted },
   activityTime: { fontSize: 11, color: colors.muted, marginLeft: "auto" },
   activityMessage: { fontSize: 13, color: colors.text, marginTop: 2 },
-  comment: { backgroundColor: colors.background, borderRadius: 8, padding: 12, marginBottom: 8 },
+  comment: { ...surfaces.pressed, borderRadius: 10, padding: 12, marginBottom: 8 },
   commentHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   commentAuthor: { fontSize: 13, fontWeight: "600", color: colors.text },
   commentBody: { fontSize: 14, color: colors.text, marginTop: 4 },
   commentInputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 8 },
   commentInput: {
     flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...surfaces.pressed,
+    borderRadius: 10,
     padding: 10,
     fontSize: 14,
     color: colors.text,
     maxHeight: 100,
   },
-  postBtn: { backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  postBtn: { backgroundColor: colors.primary, boxShadow: shadows.onColor, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
   postBtnText: { color: colors.white, fontWeight: "600" },
 });

@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../../src/context/AuthContext";
 import { colors } from "../../../src/constants/colors";
+import { surfaces } from "../../../src/constants/surfaces";
 import { isWeb } from "../../../src/constants/layout";
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -36,13 +37,8 @@ export default function AppTabsLayout() {
           bottom: insets.bottom + 10,
           height: 64,
           borderRadius: 24,
-          backgroundColor: colors.card,
-          borderTopWidth: 0,
-          elevation: 8,
-          shadowColor: colors.primaryDeep,
-          shadowOpacity: 0.12,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
+          ...surfaces.raised,
+          elevation: 0,
           paddingTop: 8,
         },
       }}

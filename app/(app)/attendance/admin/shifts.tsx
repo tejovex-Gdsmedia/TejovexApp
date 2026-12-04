@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { webData } from "../../../../src/web/globalStyles";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import DatePicker from "../../../../src/components/ui/DatePicker";
 import { colors } from "../../../../src/constants/colors";
+import { surfaces } from "../../../../src/constants/surfaces";
 import Screen from "../../../../src/components/layout/Screen";
 import PremiumButton from "../../../../src/components/ui/PremiumButton";
 import PremiumInput from "../../../../src/components/ui/PremiumInput";
@@ -174,7 +174,7 @@ export default function ShiftsScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <View style={styles.card} {...webData({ row: "" })}>
+          <View style={styles.card}>
             <Pressable onPress={() => openEditForm(item)} style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>{item.name}</Text>
               <Text style={styles.cardSubtitle}>
@@ -207,13 +207,13 @@ const styles = StyleSheet.create({
   list: { padding: 20, paddingBottom: 60 },
   headerRow: { marginBottom: 16 },
   linkText: { color: colors.primary, fontWeight: "600" },
-  form: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, marginTop: 10 },
+  form: { ...surfaces.raised, borderRadius: 16, padding: 16, marginTop: 10 },
   input: { marginBottom: 10 },
   timeRow: { flexDirection: "row", gap: 10, marginBottom: 10 },
   half: { flex: 1 },
-  dateChip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 12 },
+  dateChip: { ...surfaces.pressed, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12 },
   dateChipText: { color: colors.text, fontWeight: "600", fontSize: 13, textAlign: "center" },
-  card: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
+  card: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", ...surfaces.raised, borderRadius: 16, padding: 14, marginBottom: 10 },
   cardTitle: { fontWeight: "600", color: colors.text },
   cardSubtitle: { color: colors.muted, fontSize: 13, marginTop: 4 },
   deleteText: { color: colors.danger, fontWeight: "600" },

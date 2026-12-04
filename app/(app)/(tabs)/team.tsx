@@ -4,6 +4,7 @@ import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "../../../src/context/AuthContext";
 import { useTaskStore } from "../../../src/store/taskStore";
 import { colors } from "../../../src/constants/colors";
+import { shadows, surfaces } from "../../../src/constants/surfaces";
 import { isWeb } from "../../../src/constants/layout";
 import { webData } from "../../../src/web/globalStyles";
 import { computeStats, statsByAssignee } from "../../../src/utils/stats";
@@ -12,7 +13,6 @@ import { pageRefresh } from "../../../src/components/ui/pageRefresh";
 import StatStrip from "../../../src/components/StatStrip";
 import WeeklyBarChart from "../../../src/components/dashboard/WeeklyBarChart";
 import TeamMemberRow, { MemberStatus } from "../../../src/components/dashboard/TeamMemberRow";
-import AddEmployeeModal, { NewEmployee } from "../../../src/components/dashboard/AddEmployeeModal";
 import { WeeklyBarPoint } from "../../../src/data/dashboardMock";
 import { Task } from "../../../src/types/task";
 
@@ -48,7 +48,6 @@ export default function TeamScreen() {
   const profiles = useTaskStore((s) => s.profiles);
   const fetchTasks = useTaskStore((s) => s.fetchTasks);
   const fetchProfiles = useTaskStore((s) => s.fetchProfiles);
-  const [modalVisible, setModalVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
@@ -117,7 +116,7 @@ export default function TeamScreen() {
           </Text>
           <Pressable
             style={styles.addBtn}
-            onPress={() => setModalVisible(true)}
+            onPress={() => router.push("/(app)/settings/invite")}
             accessibilityRole="button"
             {...webData({ hover: "primary" })}
           >
@@ -168,12 +167,6 @@ export default function TeamScreen() {
           )}
         </View>
       </ScrollView>
-
-      <AddEmployeeModal
-        visible={modalVisible}
-        onClose={() => setModalVisible(false)}
-        onCreated={() => { fetchProfiles(); }}
-      />
     </Screen>
   );
 }
@@ -182,9 +175,9 @@ const styles = StyleSheet.create({
   content: { padding: isWeb ? 24 : 16, paddingBottom: isWeb ? 48 : 140, gap: 20 },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
   subheading: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.muted },
-  addBtn: { minHeight: 40, justifyContent: "center", paddingHorizontal: 16, borderRadius: 8, backgroundColor: colors.primary },
+  addBtn: { minHeight: 40, justifyContent: "center", paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.primary, boxShadow: shadows.onColor },
   addBtnText: { color: colors.white, fontWeight: "600", fontSize: 13 },
-  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 20 },
+  card: { ...surfaces.raised, borderRadius: 16, padding: 20 },
   cardTitle: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, marginBottom: 12 },
   row: { flexDirection: "row", gap: 20 },
   rowStacked: { flexDirection: "column" },

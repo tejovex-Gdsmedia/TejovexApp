@@ -15,7 +15,7 @@ export default function AttendanceStackLayout() {
         <Stack.Screen name="admin/offices" options={{ title: "Offices" }} />
         <Stack.Screen name="admin/shifts" options={{ title: "Shifts" }} />
         <Stack.Screen name="admin/calendar" options={{ title: "Calendar" }} />
-        <Stack.Screen name="admin/leave-types" options={{ title: "Leave Types" }} />
+        <Stack.Screen name="admin/leave" options={{ title: "Leave" }} />
         <Stack.Screen name="admin/reports" options={{ title: "Reports" }} />
         <Stack.Screen name="admin/blocked-attempts" options={{ title: "Blocked Attempts" }} />
         <Stack.Screen name="admin/audit-log" options={{ title: "Audit Log" }} />

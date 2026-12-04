@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../src/constants/colors";
+import { shadows, surfaces } from "../../../src/constants/surfaces";
 import Screen from "../../../src/components/layout/Screen";
 import WebPunch from "../../../src/attendance/components/WebPunch";
 import AppDialog from "../../../src/components/ui/AppDialog";
@@ -93,8 +94,8 @@ export default function CheckOutScreen() {
       } catch (err) {
         logError("recordPunch", err);
         try {
-          await queuePunch({ type: "check_out", lat: location.lat, lng: location.lng, method: "biometric", deviceId: bind.deviceId });
-          setDialog({ title: "Saved offline", message: "We couldn't reach the server — your check-out will be sent once you're back online.", onOk: () => goBack("/(app)/attendance") });
+          await queuePunch(profile.id, "check_out");
+          setDialog({ title: "Saved offline", message: "We couldn't reach the server. Your check-out will be sent for approval when you next open the app online.", onOk: () => goBack("/(app)/attendance") });
         } catch (queueErr) {
           logError("queuePunch", queueErr);
           setErrorMessage("Could not reach the server or save your check-out offline. Please try again.");
@@ -233,8 +234,9 @@ const styles = StyleSheet.create({
   subheading: { fontSize: 14, color: colors.muted, marginTop: 6, marginBottom: 24 },
   verifyButton: {
     minHeight: 130,
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: colors.primary,
+    boxShadow: shadows.onColor,
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
@@ -249,10 +251,8 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 14,
     paddingVertical: 16,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    backgroundColor: colors.backgroundAlt,
+    borderRadius: 10,
+    ...surfaces.raisedSmall,
   },
   faceButtonLabel: { color: colors.primary, fontWeight: "600", fontSize: 16 },
   errorText: { color: colors.danger, fontSize: 13, textAlign: "center", marginTop: 16, lineHeight: 18 },

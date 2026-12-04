@@ -3,7 +3,7 @@
 // here.
 
 import { supabase } from "../lib/supabase";
-import { istDate } from "./rules";
+import { istDate, WEEKLY_OFF } from "./rules";
 import {
   AttendanceAttemptRow,
   AttendanceSettingsRow,
@@ -18,6 +18,10 @@ import {
   JoiningDetails,
   MaritalStatus,
   LeaveBalanceRow,
+  LeaveMonth,
+  LeavePerson,
+  LeaveRules,
+  LeaveType,
   LeaveRequestRow,
   LeaveTypeRow,
   mapAttempt,
@@ -38,6 +42,7 @@ import {
   PunchType,
   PunchMethod,
   RegularizationRequestRow,
+  LeaveAdjustment,
   ShiftRow,
   WorkMode,
 } from "./types";
@@ -58,8 +63,10 @@ export interface RpcResult {
   [key: string]: unknown;
 }
 
-async function rpc(name: string, args: Record<string, unknown>): Promise<RpcResult> {
-  const { data, error } = await supabase.rpc(name, args);
+async function rpc(name: string, args: Record<string, unknown>, throwIfOffline = false): Promise<RpcResult> {
+  const { data, error, status } = await supabase.rpc(name, args);
+  // Status 0 means the request never got a reply.
+  if (status === 0 && throwIfOffline) throw new Error(error?.message);
   if (error) {
     return { ok: false, reason: "error", message: error.message };
   }
@@ -234,12 +241,14 @@ export async function fetchUpcomingCalendarDays(from: string, limit = 20) {
     .select("id, date, kind, name")
     .eq("company_id", currentCompanyId)
     .gte("date", from)
+    .neq("name", WEEKLY_OFF)
     .order("date", { ascending: true })
     .limit(limit);
   if (error) throw error;
   return (data as CalendarDayRow[]).map(mapCalendarDay);
 }
 
+/** Throws when the server can't be reached. */
 export async function recordPunch(params: {
   type: PunchType;
   lat?: number | null;
@@ -253,7 +262,7 @@ export async function recordPunch(params: {
     p_lng: params.lng ?? null,
     p_method: params.method,
     p_device_id: params.deviceId ?? null,
-  });
+  }, true);
 }
 
 export async function logAttendanceAttempt(type: PunchType, reason: string, lat?: number | null, lng?: number | null) {
@@ -278,7 +287,7 @@ export async function submitConsent(userId: string) {
 export async function fetchLeaveTypes() {
   const { data, error } = await supabase
     .from("leave_types")
-    .select("id, name, annual_days, is_paid")
+    .select("id, name, annual_days, is_paid, credit, carry_monthly, carry_yearly")
     .eq("company_id", currentCompanyId)
     .order("name");
   if (error) throw error;
@@ -355,15 +364,119 @@ export async function initializeLeaveBalances(year: number): Promise<RpcResult> 
   return rpc("initialize_leave_balances", { p_year: year });
 }
 
-export async function upsertLeaveType(params: { id?: string; name: string; annualDays: number; isPaid: boolean }) {
-  const { error } = await supabase.from("leave_types").upsert({
-    id: params.id,
-    name: params.name,
-    annual_days: params.annualDays,
-    is_paid: params.isPaid,
-    company_id: currentCompanyId,
-  });
+export async function saveLeaveType({ id, ...type }: Omit<LeaveType, "id"> & { id?: string }) {
+  const row = {
+    name: type.name,
+    annual_days: type.annualDays,
+    is_paid: type.isPaid,
+    credit: type.credit,
+    carry_monthly: type.carryMonthly,
+    carry_yearly: type.carryYearly,
+  };
+  const { error } = id
+    ? await supabase.from("leave_types").update(row).eq("id", id)
+    : await supabase.from("leave_types").insert({ ...row, company_id: currentCompanyId });
+  if (error) throw new Error(error.code === "23505" ? "You already have a leave type with this name." : error.message);
+}
+
+export async function deleteLeaveType(id: string) {
+  const { error } = await supabase.from("leave_types").delete().eq("id", id);
+  if (error?.code === "23503") {
+    throw new Error(
+      error.message.includes("leave_rules")
+        ? "Missed days use this leave type. Choose another one under Counting and save the rules first."
+        : "People already have leave of this type, so it can't be removed."
+    );
+  }
+  if (error) throw new Error(error.message);
+}
+
+// --- Leave tracker (supabase/migrations/add_leave_tracker.sql) ---
+
+export async function fetchLeaveRules(): Promise<LeaveRules> {
+  const { data, error } = await supabase
+    .from("leave_rules")
+    .select("enabled, start_month, year_start, weekly_offs, missed_type_id, short_day_half, closed_until")
+    .eq("company_id", currentCompanyId)
+    .maybeSingle();
   if (error) throw error;
+  return {
+    enabled: data?.enabled ?? false,
+    startMonth: data?.start_month ?? null,
+    yearStart: data?.year_start ?? 1,
+    weeklyOffs: data?.weekly_offs ?? {},
+    missedTypeId: data?.missed_type_id ?? null,
+    shortDayHalf: data?.short_day_half ?? false,
+    closedUntil: data?.closed_until ?? null,
+  };
+}
+
+export async function saveLeaveRules(rules: LeaveRules): Promise<RpcResult> {
+  return rpc("save_leave_rules", {
+    p_enabled: rules.enabled,
+    p_start: rules.startMonth,
+    p_year_start: rules.yearStart,
+    p_weekly_offs: rules.weeklyOffs,
+    p_missed_type: rules.missedTypeId,
+    p_short_day_half: rules.shortDayHalf,
+  });
+}
+
+/** One person, or everyone the signed-in user may see. Empty while the tracker is off. */
+export async function fetchLeaveTracker(userId?: string): Promise<LeavePerson[]> {
+  const { data, error } = await supabase.rpc("leave_tracker", userId ? { p_user: userId } : {});
+  if (error) throw error;
+  return (data as { user_id: string; tracked: boolean; starts: string; months: LeaveMonth[] }[]).map(
+    ({ user_id, ...person }) => ({ userId: user_id, ...person })
+  );
+}
+
+export async function closeLeaveMonth(month: string): Promise<RpcResult> {
+  return rpc("close_leave_month", { p_month: month });
+}
+
+export async function addLeaveFor(params: {
+  userId: string;
+  leaveTypeId: string;
+  from: string;
+  to: string;
+  halfDay: boolean;
+  reason: string;
+}): Promise<RpcResult> {
+  return rpc("add_leave_for", {
+    p_user: params.userId,
+    p_leave_type_id: params.leaveTypeId,
+    p_from: params.from,
+    p_to: params.to,
+    p_half_day: params.halfDay,
+    p_reason: params.reason,
+  });
+}
+
+export async function removeLeave(requestId: string): Promise<RpcResult> {
+  return rpc("remove_leave", { p_request_id: requestId });
+}
+
+export async function addLeaveDays(params: { userId: string; leaveTypeId: string; days: number; note: string }): Promise<RpcResult> {
+  const { error } = await supabase.from("leave_adjustments").insert({
+    company_id: currentCompanyId,
+    user_id: params.userId,
+    leave_type_id: params.leaveTypeId,
+    days: params.days,
+    note: params.note,
+  });
+  return error ? { ok: false, message: error.message } : { ok: true };
+}
+
+/** Days HR added or removed, newest first. */
+export async function fetchLeaveAdjustments(userId: string): Promise<LeaveAdjustment[]> {
+  const { data, error } = await supabase
+    .from("leave_adjustments")
+    .select("id, leave_type_id, days, note, created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data.map((a) => ({ id: a.id, leaveTypeId: a.leave_type_id, days: Number(a.days), note: a.note, createdAt: a.created_at }));
 }
 
 // --- Regularization ---
@@ -771,13 +884,14 @@ export async function updateEmployeeContact(
 
 export async function updateEmployeeSettings(
   userId: string,
-  patch: Partial<{ workMode: WorkMode; officeId: string | null; shiftId: string | null; isActive: boolean }>
+  patch: Partial<{ workMode: WorkMode; officeId: string | null; shiftId: string | null; isActive: boolean; trackLeave: boolean }>
 ) {
   const payload: Record<string, unknown> = {};
   if (patch.workMode !== undefined) payload.work_mode = patch.workMode;
   if (patch.officeId !== undefined) payload.office_id = patch.officeId;
   if (patch.shiftId !== undefined) payload.shift_id = patch.shiftId;
   if (patch.isActive !== undefined) payload.is_active = patch.isActive;
+  if (patch.trackLeave !== undefined) payload.track_leave = patch.trackLeave;
   // Not an upsert: the table has no insert policy, so the database refuses one.
   const { data, error } = await supabase
     .from("attendance_settings")

@@ -79,12 +79,18 @@ export default function SignInScreen() {
             secureTextEntry
           />
 
+          <Link href="/(auth)/forgot-password" asChild>
+            <Pressable style={styles.forgotBtn}>
+              <Text style={styles.linkText}>Forgot password?</Text>
+            </Pressable>
+          </Link>
+
           <PremiumButton
             label="Sign in"
             onPress={handleSignIn}
             loading={submitting}
             accessibilityLabel="Sign in"
-            style={{ marginTop: 26 }}
+            style={{ marginTop: 10 }}
           />
 
           <Link href="/(auth)/sign-up" asChild>
@@ -129,6 +135,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     marginBottom: 6,
   },
+  forgotBtn: { alignSelf: "flex-end", minHeight: 44, justifyContent: "center" },
   linkBtn: { marginTop: 22, alignItems: "center", minHeight: 44, justifyContent: "center" },
   linkText: {
     textAlign: "center",

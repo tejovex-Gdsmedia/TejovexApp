@@ -1,18 +1,20 @@
 import { Status, Priority } from "../types/task";
 
-// Tejovex palette. Same names and values as the published Tejovex Design
-// System tokens; every text/ground pair below clears WCAG AA (4.5:1).
+// Tejovex palette. The page and everything on it share one colour; the shadows
+// in surfaces.ts give things their shape.
 export const colors = {
-  background: "#F5F7FA",
-  backgroundAlt: "#EAEEF5",
-  card: "#FFFFFF",
+  background: "#E4E9F0",
+  backgroundAlt: "#DAE0EA",
+  card: "#E4E9F0",
+  shadowDark: "#B8BEC9",
+  shadowLight: "#FFFFFF",
   text: "#141B33",
   muted: "#546078",
-  border: "#DEE4ED", // decorative hairlines
+  border: "#CDD4DF", // decorative hairlines
   borderStrong: "#7C89A0", // edges that carry meaning: inputs, checkboxes
   primary: "#0B69BD",
   primaryHover: "#095597",
-  primaryTint: "#E4F0FB",
+  primaryTint: "#DCEAF7",
   primaryDeep: "#13227A", // punch panel and sign-in panel only
   onDeepMuted: "#C3D0F5", // supporting text on primaryDeep
   sky: "#00A3F5", // facets/progress on primaryDeep, never text on white
@@ -20,11 +22,11 @@ export const colors = {
   lavender: "#EEEAFB",
   white: "#FFFFFF",
   success: "#046C4E",
-  successTint: "#E0F3EA",
+  successTint: "#D0EDE1",
   warning: "#9A4508",
-  warningTint: "#FCEFDC",
+  warningTint: "#F8E3C4",
   danger: "#B91C1C",
-  dangerTint: "#FCE8E8",
+  dangerTint: "#FAD5D5",
   scrim: "rgba(20, 27, 51, 0.45)",
   status: {
     pending: "#546078",

@@ -3,6 +3,7 @@ import { isWeb } from "../../../src/constants/layout";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../src/constants/colors";
+import { surfaces } from "../../../src/constants/surfaces";
 import Screen from "../../../src/components/layout/Screen";
 import AppDialog from "../../../src/components/ui/AppDialog";
 import PremiumButton from "../../../src/components/ui/PremiumButton";
@@ -302,8 +303,8 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, color: colors.muted, marginTop: 6 },
   roleToggle: {
     flexDirection: "row",
-    backgroundColor: colors.backgroundAlt,
-    borderRadius: 8,
+    ...surfaces.pressed,
+    borderRadius: 10,
     padding: 4,
   },
   roleOption: {
@@ -311,7 +312,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minHeight: 44,
     justifyContent: "center",
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: "center",
   },
   roleOptionActive: { backgroundColor: colors.primary },
@@ -325,8 +326,8 @@ const styles = StyleSheet.create({
   inviteRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
-    borderRadius: 12,
+    ...surfaces.raised,
+    borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 12,

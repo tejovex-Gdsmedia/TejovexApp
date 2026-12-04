@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { colors } from "../constants/colors";
+import { shadows } from "../constants/surfaces";
 import { TodayAttendance } from "../attendance/hooks";
 import { workedMinutes } from "../attendance/rules";
 import { Shift } from "../attendance/types";
@@ -108,8 +109,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 16,
     padding: 24,
-    borderRadius: 12,
+    borderRadius: 16,
     backgroundColor: colors.primaryDeep,
+    boxShadow: shadows.onColor,
     overflow: "hidden",
   },
   eyebrow: { fontSize: 14, lineHeight: 20, color: colors.onDeepMuted },
@@ -123,6 +125,6 @@ const styles = StyleSheet.create({
   },
   track: { height: 6, maxWidth: 360, borderRadius: 3, backgroundColor: "rgba(255, 255, 255, 0.22)", overflow: "hidden" },
   fill: { height: 6, borderRadius: 3, backgroundColor: colors.sky },
-  button: { alignSelf: "flex-start", minHeight: 40, justifyContent: "center", paddingHorizontal: 18, borderRadius: 8, backgroundColor: colors.white },
+  button: { alignSelf: "flex-start", minHeight: 40, justifyContent: "center", paddingHorizontal: 18, borderRadius: 10, backgroundColor: colors.white },
   buttonText: { fontSize: 13, fontWeight: "600", color: colors.primaryDeep },
 });

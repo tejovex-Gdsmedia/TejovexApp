@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { useAuth } from "../../../src/context/AuthContext";
 import { colors } from "../../../src/constants/colors";
+import { surfaces } from "../../../src/constants/surfaces";
 import Screen from "../../../src/components/layout/Screen";
 import Avatar from "../../../src/components/ui/Avatar";
 import StatusPill from "../../../src/components/ui/StatusPill";
@@ -137,10 +138,8 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16,
     marginBottom: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderRadius: 16,
+    ...surfaces.raised,
   },
   profileText: { flex: 1, minWidth: 0 },
   name: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text },
@@ -151,10 +150,8 @@ const styles = StyleSheet.create({
     gap: 12,
     minHeight: 52,
     paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderRadius: 10,
+    ...surfaces.raisedSmall,
   },
   linkRowText: { flex: 1, fontSize: 14, fontWeight: "600", color: colors.text },
   signOut: { marginTop: 12 },

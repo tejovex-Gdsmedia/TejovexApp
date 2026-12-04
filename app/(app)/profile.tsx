@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../src/context/AuthContext";
 import { supabase } from "../../src/lib/supabase";
 import { colors } from "../../src/constants/colors";
+import { surfaces } from "../../src/constants/surfaces";
 import Screen from "../../src/components/layout/Screen";
 import AppDialog from "../../src/components/ui/AppDialog";
 import Avatar from "../../src/components/ui/Avatar";
@@ -230,7 +231,7 @@ const styles = StyleSheet.create({
   avatarSection: { alignItems: "center", paddingVertical: 24 },
   name: { fontSize: 22, fontWeight: "600", color: colors.text, marginTop: 14, marginBottom: 8 },
   roleBadge: {
-    backgroundColor: colors.backgroundAlt,
+    ...surfaces.raisedSmall,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 5,
@@ -241,22 +242,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: colors.card,
-    borderRadius: 12,
+    ...surfaces.raised,
+    borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 16,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   viewFullProfileText: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.text },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
+    ...surfaces.raised,
+    borderRadius: 16,
     padding: 20,
     marginBottom: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   cardTitle: {
     fontSize: 13,
@@ -273,7 +270,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: colors.backgroundAlt,
+    ...surfaces.pressed,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -288,8 +285,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: colors.backgroundAlt,
-    borderRadius: 8,
+    ...surfaces.raisedSmall,
+    borderRadius: 10,
     paddingVertical: 14,
     marginBottom: 12,
   },
@@ -299,8 +296,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: colors.dangerTint,
-    borderRadius: 8,
+    ...surfaces.raisedSmall,
+    borderRadius: 10,
     paddingVertical: 14,
   },
   signOutText: { fontSize: 15, fontWeight: "600", color: colors.danger },

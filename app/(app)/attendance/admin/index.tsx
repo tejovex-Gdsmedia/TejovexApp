@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { colors } from "../../../../src/constants/colors";
+import { surfaces } from "../../../../src/constants/surfaces";
 import { isWeb } from "../../../../src/constants/layout";
 import { webData } from "../../../../src/web/globalStyles";
 import StatStrip from "../../../../src/components/StatStrip";
@@ -186,7 +187,7 @@ export default function AttendanceDashboardScreen() {
           <AdminLink label="Offices" onPress={() => router.push("/(app)/attendance/admin/offices")} />
           <AdminLink label="Shifts" onPress={() => router.push("/(app)/attendance/admin/shifts")} />
           <AdminLink label="Calendar" onPress={() => router.push("/(app)/attendance/admin/calendar")} />
-          <AdminLink label="Leave types" onPress={() => router.push("/(app)/attendance/admin/leave-types")} />
+          <AdminLink label="Leave" onPress={() => router.push("/(app)/attendance/admin/leave")} />
           <AdminLink label="Reports" onPress={() => router.push("/(app)/attendance/admin/reports")} />
           <AdminLink label="Audit log" onPress={() => router.push("/(app)/attendance/admin/audit-log")} />
         </View>
@@ -209,7 +210,7 @@ const styles = StyleSheet.create({
   columns: { gap: 20 },
   columnsWide: { flexDirection: "row", alignItems: "flex-start" },
   flex: { flex: 1, minWidth: 0 },
-  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 16 },
+  card: { ...surfaces.raised, borderRadius: 16, padding: 16 },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   cardTitle: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text, marginBottom: 6 },
   linkText: { color: colors.primary, fontSize: 13, fontWeight: "600" },
@@ -221,10 +222,8 @@ const styles = StyleSheet.create({
     minHeight: 40,
     justifyContent: "center",
     paddingHorizontal: 14,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.card,
+    borderRadius: 10,
+    ...surfaces.raisedSmall,
   },
   adminLinkText: { color: colors.text, fontSize: 13, fontWeight: "600" },
 });

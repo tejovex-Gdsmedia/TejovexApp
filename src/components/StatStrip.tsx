@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { colors } from "../constants/colors";
+import { surfaces } from "../constants/surfaces";
 import { webData } from "../web/globalStyles";
 
 export interface Stat {
@@ -9,12 +10,12 @@ export interface Stat {
   onPress?: () => void;
 }
 
-/** Related totals in one card. Colour a value only when it needs attention. */
+/** Related totals, one small card each. Colour a value only when it needs attention. */
 export default function StatStrip({ stats }: { stats: Stat[] }) {
   const { width } = useWindowDimensions();
   const compact = width < 640;
   return (
-    <View style={styles.card}>
+    <View style={styles.row}>
       {stats.map((stat) => (
         <Pressable
           key={stat.label}
@@ -34,17 +35,13 @@ export default function StatStrip({ stats }: { stats: Stat[] }) {
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     flexDirection: "row",
     flexWrap: "wrap",
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: "hidden",
+    gap: 14,
   },
-  cell: { flexGrow: 1, flexBasis: 0, minWidth: 110, paddingHorizontal: 20, paddingVertical: 16 },
-  cellCompact: { flexBasis: "45%", paddingVertical: 12 },
+  cell: { ...surfaces.raised, borderRadius: 16, flexGrow: 1, flexBasis: 0, minWidth: 110, paddingHorizontal: 20, paddingVertical: 16 },
+  cellCompact: { flexBasis: "40%", paddingVertical: 12 },
   value: { fontSize: 24, lineHeight: 32, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] },
   label: { fontSize: 13, lineHeight: 18, color: colors.muted },
 });

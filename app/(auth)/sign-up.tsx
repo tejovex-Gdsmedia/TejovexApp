@@ -3,6 +3,7 @@ import { Animated, Text, Pressable, ScrollView, StyleSheet, View } from "react-n
 import { Link, useRouter } from "expo-router";
 import { useAuth } from "../../src/context/AuthContext";
 import { colors } from "../../src/constants/colors";
+import { surfaces } from "../../src/constants/surfaces";
 import { isWeb } from "../../src/constants/layout";
 import Screen from "../../src/components/layout/Screen";
 import AuthSplitLayout from "../../src/components/layout/AuthSplitLayout";
@@ -251,8 +252,8 @@ const styles = StyleSheet.create({
   },
   toggle: {
     flexDirection: "row",
-    backgroundColor: colors.backgroundAlt,
-    borderRadius: 8,
+    ...surfaces.pressed,
+    borderRadius: 10,
     padding: 3,
     marginTop: 8,
   },
@@ -264,7 +265,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     alignItems: "center",
   },
-  toggleOptionActive: { backgroundColor: colors.card },
+  toggleOptionActive: { ...surfaces.raisedSmall },
   toggleLabel: { fontSize: 13, fontWeight: "600", color: colors.muted },
   toggleLabelActive: { color: colors.text },
   label: {

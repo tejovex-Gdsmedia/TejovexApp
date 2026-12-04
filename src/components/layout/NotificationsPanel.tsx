@@ -1,6 +1,7 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { shadows } from "../../constants/surfaces";
 import { useIsDesktopWeb } from "../../constants/layout";
 import { webData } from "../../web/globalStyles";
 import { NotificationItem } from "../../hooks/useNotifications";
@@ -139,17 +140,12 @@ const styles = StyleSheet.create({
   overlayDesktop: { backgroundColor: "transparent", justifyContent: "flex-start", alignItems: "flex-end" },
   popover: {
     width: 380,
-    marginTop: 60,
+    marginTop: 76,
     marginRight: 24,
     maxHeight: 520,
     paddingBottom: 0,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: colors.primaryDeep,
-    shadowOpacity: 0.16,
-    shadowRadius: 32,
-    shadowOffset: { width: 0, height: 12 },
+    borderRadius: 16,
+    boxShadow: shadows.floating,
   },
   sheet: {
     backgroundColor: colors.card,
@@ -209,7 +205,7 @@ const styles = StyleSheet.create({
   itemIcon: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },

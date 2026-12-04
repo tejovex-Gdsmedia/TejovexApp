@@ -10,9 +10,11 @@ import {
 } from "react-native";
 import DatePicker from "./ui/DatePicker";
 import AttachmentPicker from "./ui/AttachmentPicker";
-import { Frequency, NewTask, PickedFile, Priority, ReminderChannel } from "../types/task";
+import PickerField from "./ui/PickerField";
+import { Frequency, NewTask, PickedFile, Priority, Profile, ReminderChannel } from "../types/task";
 import AppDialog from "./ui/AppDialog";
 import { colors } from "../constants/colors";
+import { shadows, surfaces } from "../constants/surfaces";
 import { useTaskStore } from "../store/taskStore";
 
 const priorities: Priority[] = ["low", "medium", "high"];
@@ -43,6 +45,8 @@ interface Props {
   onSubmit: (values: NewTask) => Promise<boolean>;
 }
 
+const toOption = (p: Profile) => ({ value: p.id, label: p.fullName, avatarUrl: p.avatarUrl ?? null });
+
 function formatDate(d: Date | null): string {
   if (!d) return "Select date";
   return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
@@ -71,11 +75,12 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
   const tasks = useTaskStore((s) => s.tasks);
   const fetchProfiles = useTaskStore((s) => s.fetchProfiles);
 
-  const employees = useMemo(() => profiles.filter((p) => p.role === "employee"), [profiles]);
-  const categorySuggestions = useMemo(() => {
-    const set = new Set(tasks.map((t) => t.category).filter(Boolean));
-    return Array.from(set);
-  }, [tasks]);
+  const people = useMemo(() => [...profiles].sort((a, b) => a.fullName.localeCompare(b.fullName)), [profiles]);
+  const employees = people.filter((p) => p.role === "employee");
+  const categories = useMemo(
+    () => Array.from(new Set(tasks.map((t) => t.category).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    [tasks]
+  );
 
   useEffect(() => {
     if (profiles.length === 0) fetchProfiles();
@@ -119,12 +124,6 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
   const [pickerTarget, setPickerTarget] = useState<
     "dueDate" | "dueTime" | "endDate" | null
   >(null);
-
-  const toggleSubscriber = (id: string) => {
-    setSubscriberIds((prev) =>
-      prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]
-    );
-  };
 
   const addReminder = (channel: ReminderChannel, minutes: number) => {
     if (!minutes || minutes <= 0) return;
@@ -215,25 +214,13 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
       />
 
       <Text style={styles.label}>Assign to *</Text>
-      <View style={styles.chipRow}>
-        {employees.map((employee) => {
-          const selected = assigneeId === employee.id;
-          return (
-            <Pressable
-              key={employee.id}
-              onPress={() => setAssigneeId(employee.id)}
-              style={[styles.chip, selected && styles.chipActive]}
-              accessibilityRole="button"
-              accessibilityLabel={`Assign to ${employee.fullName}`}
-              accessibilityState={{ selected }}
-            >
-              <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                {employee.fullName}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <PickerField
+        label="Assign to"
+        placeholder="Choose a person"
+        options={employees.map(toOption)}
+        selected={assigneeId ? [assigneeId] : []}
+        onChange={([id]) => setAssigneeId(id)}
+      />
       {errors.assigneeId ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">
           {errors.assigneeId}
@@ -241,25 +228,14 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
       ) : null}
 
       <Text style={styles.label}>Subscribers</Text>
-      <View style={styles.chipRow}>
-        {profiles.map((profile) => {
-          const selected = subscriberIds.includes(profile.id);
-          return (
-            <Pressable
-              key={profile.id}
-              onPress={() => toggleSubscriber(profile.id)}
-              style={[styles.chip, selected && styles.chipActive]}
-              accessibilityRole="button"
-              accessibilityLabel={`${selected ? "Remove" : "Add"} subscriber ${profile.fullName}`}
-              accessibilityState={{ selected }}
-            >
-              <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                {profile.fullName}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <PickerField
+        label="Subscribers"
+        placeholder="Choose people to keep updated (optional)"
+        options={people.map(toOption)}
+        selected={subscriberIds}
+        onChange={setSubscriberIds}
+        multiple
+      />
 
       <Text style={styles.label}>Priority</Text>
       <View style={styles.priorityRow}>
@@ -287,29 +263,14 @@ export default function TaskForm({ initialValues, submitLabel, onSubmit }: Props
       </View>
 
       <Text style={styles.label}>Category</Text>
-      <TextInput
-        style={styles.input}
-        value={category}
-        onChangeText={setCategory}
-        placeholder="e.g. Marketing"
-        placeholderTextColor={colors.muted}
-        accessibilityLabel="Category"
+      <PickerField
+        label="Category"
+        placeholder="Choose or add a category (optional)"
+        options={[{ value: "", label: "No category" }, ...categories.map((c) => ({ value: c, label: c }))]}
+        selected={[category]}
+        onChange={([value]) => setCategory(value)}
+        allowNew
       />
-      {categorySuggestions.length > 0 ? (
-        <View style={styles.chipRow}>
-          {categorySuggestions.map((c) => (
-            <Pressable
-              key={c}
-              onPress={() => setCategory(c)}
-              style={styles.chip}
-              accessibilityRole="button"
-              accessibilityLabel={`Use category ${c}`}
-            >
-              <Text style={styles.chipText}>{c}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
 
       <Text style={styles.label}>Due date and time *</Text>
       {Platform.OS === "web" ? (
@@ -554,10 +515,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   input: {
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
+    ...surfaces.pressed,
+    borderRadius: 10,
     padding: 12,
     fontSize: 15,
     color: colors.text,
@@ -569,10 +528,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 90,
     paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 10,
     alignItems: "center",
-    backgroundColor: colors.card,
+    ...surfaces.raisedSmall,
   },
   priorityText: { fontWeight: "600", color: colors.text },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
@@ -581,10 +539,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     minHeight: 36,
     justifyContent: "center",
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderRadius: 10,
+    ...surfaces.raisedSmall,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontSize: 13, fontWeight: "600", color: colors.text },
@@ -592,10 +548,8 @@ const styles = StyleSheet.create({
   dateRow: { flexDirection: "row", gap: 8 },
   dateBtn: {
     flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
+    ...surfaces.pressed,
+    borderRadius: 10,
     padding: 12,
     minHeight: 44,
     justifyContent: "center",
@@ -607,10 +561,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...surfaces.raised,
+    borderRadius: 16,
     padding: 10,
     marginTop: 6,
   },
@@ -621,15 +573,17 @@ const styles = StyleSheet.create({
   addBtn: {
     paddingHorizontal: 16,
     justifyContent: "center",
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: colors.primary,
+    boxShadow: shadows.onColor,
   },
   addBtnText: { color: colors.white, fontWeight: "600" },
   saveBtn: {
     marginTop: 28,
     backgroundColor: colors.primary,
+    boxShadow: shadows.onColor,
     padding: 14,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: "center",
     minHeight: 48,
     justifyContent: "center",

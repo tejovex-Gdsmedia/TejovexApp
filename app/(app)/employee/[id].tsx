@@ -5,6 +5,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../../src/context/AuthContext";
 import { colors } from "../../../src/constants/colors";
+import { shadows, surfaces } from "../../../src/constants/surfaces";
 import Screen from "../../../src/components/layout/Screen";
 import PremiumInput from "../../../src/components/ui/PremiumInput";
 import PremiumButton from "../../../src/components/ui/PremiumButton";
@@ -16,6 +17,7 @@ import {
   fetchIdentityDocs,
   fetchMyLeaveBalances,
   fetchMyLeaveRequests,
+  fetchLeaveTracker,
   fetchLeaveTypes,
   fetchProfileDetail,
   fetchPunchHistory,
@@ -25,7 +27,8 @@ import {
   upsertIdentityDocs,
 } from "../../../src/attendance/api";
 import { istDate } from "../../../src/attendance/rules";
-import { Employee, EmploymentType, Gender, IdentityDocs, LeaveBalance, LeaveRequest, LeaveType, MaritalStatus, Punch } from "../../../src/attendance/types";
+import LeaveSummary from "../../../src/attendance/components/leave/LeaveSummary";
+import { Employee, EmploymentType, Gender, IdentityDocs, LeaveBalance, LeavePerson, LeaveRequest, LeaveType, MaritalStatus, Punch } from "../../../src/attendance/types";
 import { EmptyState, ErrorState } from "../../../src/attendance/components/StateViews";
 import { goBack } from "../../../src/navigation/goBack";
 
@@ -104,6 +107,7 @@ export default function EmployeeProfileScreen() {
   const [identityDocs, setIdentityDocs] = useState<IdentityDocs | null>(null);
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
   const [leaveBalances, setLeaveBalances] = useState<LeaveBalance[]>([]);
+  const [trackedLeave, setTrackedLeave] = useState<LeavePerson | null>(null);
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
   const [punches, setPunches] = useState<Punch[]>([]);
   const [tab, setTab] = useState<Tab>("profile");
@@ -119,14 +123,16 @@ export default function EmployeeProfileScreen() {
     try {
       const today = istDate();
       const monthAgo = istDate(new Date(Date.now() - 30 * 86400000));
-      const [emp, types, balances, requests, history, docs] = await Promise.all([
+      const [emp, types, balances, requests, history, docs, people] = await Promise.all([
         fetchProfileDetail(id),
         fetchLeaveTypes(),
         fetchMyLeaveBalances(id, new Date().getFullYear()),
         fetchMyLeaveRequests(id),
         fetchPunchHistory(id, monthAgo, today),
         canSeeIdentity ? fetchIdentityDocs(id) : Promise.resolve(null),
+        fetchLeaveTracker(id),
       ]);
+      setTrackedLeave(people[0] ?? null);
       setEmployee(emp);
       setLeaveTypes(types);
       setLeaveBalances(balances);
@@ -645,15 +651,21 @@ export default function EmployeeProfileScreen() {
 
         {tab === "leave" && (
           <>
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Leave Balances ({new Date().getFullYear()})</Text>
-              {balancesByType.map(({ type, allocated, used }) => (
-                <View key={type.id} style={styles.balanceRow}>
-                  <Text style={styles.balanceName}>{type.name}</Text>
-                  <Text style={styles.balanceValue}>{Math.max(0, allocated - used)} / {allocated} left</Text>
-                </View>
-              ))}
-            </View>
+            {trackedLeave ? (
+              <View style={styles.leaveSummary}>
+                <LeaveSummary person={trackedLeave} />
+              </View>
+            ) : (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Leave Balances ({new Date().getFullYear()})</Text>
+                {balancesByType.map(({ type, allocated, used }) => (
+                  <View key={type.id} style={styles.balanceRow}>
+                    <Text style={styles.balanceName}>{type.name}</Text>
+                    <Text style={styles.balanceValue}>{Math.max(0, allocated - used)} / {allocated} left</Text>
+                  </View>
+                ))}
+              </View>
+            )}
 
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Recent Requests</Text>
@@ -703,7 +715,7 @@ const styles = StyleSheet.create({
   avatarWrap: { marginBottom: 14 },
   avatar: {
     width: 88, height: 88, borderRadius: 44, alignItems: "center", justifyContent: "center", overflow: "hidden",
-    shadowColor: colors.primaryDeep, shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4,
+    boxShadow: shadows.raised,
   },
   avatarOverlay: {
     backgroundColor: colors.scrim, alignItems: "center", justifyContent: "center",
@@ -714,31 +726,29 @@ const styles = StyleSheet.create({
     borderWidth: 2, borderColor: colors.card,
   },
   name: { fontSize: 22, fontWeight: "600", color: colors.text, marginBottom: 8 },
-  roleBadge: { backgroundColor: colors.backgroundAlt, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 5 },
+  roleBadge: { ...surfaces.raisedSmall, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 5 },
   roleText: { fontSize: 13, fontWeight: "600", color: colors.primary },
-  managerRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16, backgroundColor: colors.backgroundAlt, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
+  managerRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16, ...surfaces.raised, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
   managerLabel: { fontSize: 12, color: colors.muted, fontWeight: "600" },
   managerAvatar: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   managerAvatarText: { color: colors.white, fontSize: 10, fontWeight: "600" },
   managerName: { fontSize: 13, fontWeight: "600", color: colors.text },
 
-  tabRow: { flexDirection: "row", backgroundColor: colors.backgroundAlt, borderRadius: 8, padding: 4, marginBottom: 20 },
-  tab: { flex: 1, paddingVertical: 10, minHeight: 40, justifyContent: "center", borderRadius: 8, alignItems: "center" },
+  tabRow: { flexDirection: "row", ...surfaces.pressed, borderRadius: 10, padding: 4, marginBottom: 20 },
+  tab: { flex: 1, paddingVertical: 10, minHeight: 40, justifyContent: "center", borderRadius: 10, alignItems: "center" },
   tabActive: { backgroundColor: colors.primary },
   tabText: { fontSize: 13, fontWeight: "600", color: colors.muted },
   tabTextActive: { color: colors.white },
 
   card: {
-    backgroundColor: colors.card, borderRadius: 12, padding: 20, marginBottom: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...surfaces.raised, borderRadius: 16, padding: 20, marginBottom: 20,
   },
   cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
   cardTitle: { fontSize: 13, fontWeight: "600", color: colors.muted,  letterSpacing: 0.8 },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 12 },
 
   infoRow: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
-  infoIconWrap: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.backgroundAlt, alignItems: "center", justifyContent: "center" },
+  infoIconWrap: { width: 36, height: 36, borderRadius: 10, ...surfaces.pressed, alignItems: "center", justifyContent: "center" },
   infoText: { flex: 1 },
   infoLabel: { fontSize: 11, color: colors.muted, fontWeight: "600", marginBottom: 2 },
   infoValue: { fontSize: 15, color: colors.text, fontWeight: "500" },
@@ -749,8 +759,8 @@ const styles = StyleSheet.create({
   input: { marginBottom: 2 },
   textArea: { minHeight: 80, textAlignVertical: "top", paddingTop: 14 },
   chipRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  chip: { backgroundColor: colors.backgroundAlt, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  chipSelected: { backgroundColor: colors.primary },
+  chip: { ...surfaces.raisedSmall, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.text, fontWeight: "600", fontSize: 12 },
   chipTextSelected: { color: colors.white },
   editActions: { flexDirection: "row", gap: 10, marginTop: 20 },
@@ -764,6 +774,7 @@ const styles = StyleSheet.create({
   balanceName: { fontSize: 14, fontWeight: "600", color: colors.text },
   balanceValue: { fontSize: 13, color: colors.muted },
 
+  leaveSummary: { marginBottom: 16 },
   leaveRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
   leaveRowText: { flex: 1 },
   leaveType: { fontSize: 14, fontWeight: "600", color: colors.text },

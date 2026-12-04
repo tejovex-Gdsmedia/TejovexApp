@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../../src/constants/colors";
+import { surfaces } from "../../../src/constants/surfaces";
 import { isWeb } from "../../../src/constants/layout";
 import { useAuth } from "../../../src/context/AuthContext";
 import { fetchBankDetails, fetchIdentityDocs, fetchJoiningDetails } from "../../../src/attendance/api";
@@ -156,7 +157,7 @@ export default function JoiningDetailsScreen() {
                 onPress={() => setOpenId(open ? null : p.userId)}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: open }}
-                {...webData({ row: "" })}
+               
               >
                 <Avatar name={p.fullName} size={36} />
                 <View style={styles.personText}>
@@ -193,7 +194,7 @@ const styles = StyleSheet.create({
   content: { padding: isWeb ? 24 : 16, paddingBottom: 60, gap: 12 },
   nativeHeader: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   heading: { fontSize: 22, fontWeight: "600", color: colors.text },
-  card: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
+  card: { ...surfaces.raised, borderRadius: 16, overflow: "hidden" },
   person: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   personText: { flex: 1, minWidth: 0 },
   name: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: colors.text },

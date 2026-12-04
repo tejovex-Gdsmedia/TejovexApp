@@ -1,6 +1,7 @@
 import React from "react";
 import { Platform, ViewStyle } from "react-native";
 import { colors } from "../../constants/colors";
+import { shadows } from "../../constants/surfaces";
 import DateTimePickerNative from "@react-native-community/datetimepicker";
 
 interface Props {
@@ -56,8 +57,9 @@ export default function DatePicker({ value, mode, onChange, display }: Props) {
       style: {
         flex: 1,
         backgroundColor: colors.card,
-        borderRadius: 8,
-        border: `1px solid ${colors.borderStrong}`,
+        borderRadius: 10,
+        border: `1px solid ${colors.card}`,
+        boxShadow: shadows.pressed,
         padding: "0 12px",
         minHeight: 44,
         fontSize: 15,
