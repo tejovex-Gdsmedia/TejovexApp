@@ -31,6 +31,18 @@ Point the app at this server via `EXPO_PUBLIC_FACE_SERVER_URL` in the
 project's `.env` (defaults to `http://10.0.2.2:8000`, the Android emulator's
 alias for the host machine's `localhost`).
 
+## Host
+
+`docker-compose.yml` runs the server at `https://face.tejovexai.in` on the
+Hostinger VPS, beside n8n. It builds from `master` on GitHub, so push first.
+
+1. Point `face.tejovexai.in` at the VPS with an A record.
+2. In hPanel, open the VPS's Docker Manager and create a project from
+   `docker-compose.yml`, with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
+   in its environment.
+3. Set `EXPO_PUBLIC_FACE_SERVER_URL=https://face.tejovexai.in` for the app
+   build and make a new build.
+
 ## Endpoints
 
 | Method | Path | Auth |

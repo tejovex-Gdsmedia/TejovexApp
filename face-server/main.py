@@ -93,11 +93,17 @@ def verify_caller(authorization: str | None) -> str:
     return result.user.id
 
 
-def is_hr(caller_id: str) -> bool:
+def is_hr_for(caller_id: str, user_id: str) -> bool:
+    """True if the caller is HR in the same company as user_id."""
     result = (
-        get_supabase().table("profiles").select("role").eq("id", caller_id).execute()
+        get_supabase().table("profiles").select("id, role, company_id").in_("id", [caller_id, user_id]).execute()
     )
-    return bool(result.data) and result.data[0].get("role") == "hr"
+    people = {row["id"]: row for row in result.data}
+    caller, target = people.get(caller_id), people.get(user_id)
+    return bool(
+        caller and target and caller["role"] == "hr"
+        and caller["company_id"] and caller["company_id"] == target["company_id"]
+    )
 
 
 def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
@@ -198,12 +204,12 @@ async def verify_face(
 
     result = (
         get_supabase().table("face_embeddings")
-        .select("embedding").eq("user_id", user_id).single().execute()
+        .select("embedding").eq("user_id", user_id).execute()
     )
     if not result.data:
         raise HTTPException(404, "No enrolled face for this user. Enroll first.")
 
-    stored_emb = np.array(result.data["embedding"])
+    stored_emb = np.array(result.data[0]["embedding"])
     similarity = cosine_similarity(query_emb, stored_emb)
     return {"matched": similarity >= SIMILARITY_THRESHOLD, "similarity": round(similarity, 4), "threshold": SIMILARITY_THRESHOLD}
 
@@ -211,7 +217,7 @@ async def verify_face(
 @app.delete("/unenroll/{user_id}")
 def unenroll_face(user_id: str, authorization: str | None = Header(None)):
     caller_id = verify_caller(authorization)
-    if caller_id != user_id and not is_hr(caller_id):
+    if caller_id != user_id and not is_hr_for(caller_id, user_id):
         raise HTTPException(403, "Not authorized to unenroll this user.")
     get_supabase().table("face_embeddings").delete().eq("user_id", user_id).execute()
     return {"unenrolled": True, "user_id": user_id}
